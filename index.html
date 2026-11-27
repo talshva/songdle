@@ -146,9 +146,18 @@
         <button class="btn primary" id="submitBtn" disabled>Submit</button>
       </div>
     </div>
-    <div class="actions hidden" id="doneArea">
-      <button class="btn" id="shareBtn">Copy result</button>
-      <button class="btn primary" id="nextBtn">Next song</button>
+    <div class="hidden" id="doneArea">
+      <div class="actions">
+        <button class="btn" id="shareBtn">Copy result</button>
+        <button class="btn primary" id="nextBtn">Next song</button>
+      </div>
+      <div id="dailyNext" class="hidden">
+        <p class="note" style="text-align:center;margin:14px 0 0">New daily song tomorrow. Keep playing:</p>
+        <div class="actions">
+          <button class="btn" id="moreHits">🔥 More hits</button>
+          <button class="btn primary" id="mySongs">🟢 My Spotify songs</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -161,7 +170,8 @@
 </div></div>
 
 <div class="modal hidden" id="setModal"><div class="card">
-  <h2>Songs</h2>
+  <h2>Endless mode songs</h2>
+  <p class="note">Daily is always a popular hit — the same song for everyone. Pick what Endless plays:</p>
   <p class="note" id="srcNow"></p>
   <div class="src">
     <button id="srcPopular"><span class="ico">🔥</span><span>Popular hits<small>Well-known Hebrew &amp; English songs · no login</small></span></button>
@@ -179,6 +189,15 @@
     <p class="note" id="sCount"></p>
   </div>
   <div class="actions"><button class="btn primary" id="sSave">Done</button></div>
+</div></div>
+<div class="modal hidden" id="langModal"><div class="card">
+  <h2>What do you want to guess?</h2>
+  <p class="note">You can switch anytime from the top of the screen.</p>
+  <div class="src" id="langPick">
+    <button data-pick="en"><span class="ico">🇺🇸</span><span>English songs</span></button>
+    <button data-pick="he"><span class="ico">🇮🇱</span><span dir="rtl">שירים בעברית<small>Hebrew songs</small></span></button>
+    <button data-pick="all"><span class="ico">🎶</span><span>Both</span></button>
+  </div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -228,18 +247,20 @@ const catEntry = (t, a) => ({ t, a, k: songKey(t, a), n: norm(t + ' ' + a), nt: 
 // ---------- library ----------
 // library = { kind: 'popular'|'spotify'|'history', name?, imported?, tracks: [[title, artist, album, spotifyId, plays, firstDay, lastDay], ...] }
 let library = null, settings = store.get('settings', { min: 2, old: 365 });
-let songs = [], catalog = [];
 const popularLibrary = () => ({ kind: 'popular', tracks: POPULAR.map(([t, a]) => [t, a, '', '', null, null, null]) });
-
-function buildPool() {
+function makePool(lib) {
   const cutoff = Math.floor(Date.now() / DAY) - settings.old;
-  const keep = library.kind !== 'history' ? () => true
+  const keep = lib.kind !== 'history' ? () => true
     : e => e[4] >= settings.min && (settings.old === 0 || e[6] < cutoff);
-  songs = library.tracks.filter(keep).map(e => ({
-    id: hash(songKey(e[0], e[1])).toString(36), title: e[0], artist: e[1], album: e[2], tid: e[3],
-    plays: e[4], first: e[5], last: e[6], lang: HEB.test(e[0] + e[1] + e[2]) ? 'he' : 'en' }));
-  catalog = library.tracks.map(e => catEntry(e[0], e[1]));
+  return {
+    songs: lib.tracks.filter(keep).map(e => ({
+      id: hash(songKey(e[0], e[1])).toString(36), title: e[0], artist: e[1], album: e[2], tid: e[3],
+      plays: e[4], first: e[5], last: e[6], lang: HEB.test(e[0] + e[1] + e[2]) ? 'he' : 'en' })),
+    catalog: lib.tracks.map(e => catEntry(e[0], e[1])) };
 }
+const pools = { popular: makePool(popularLibrary()), user: null };
+function buildPool() { pools.user = library.kind === 'popular' ? pools.popular : makePool(library); }
+const active = () => mode === 'daily' ? pools.popular : pools.user;
 function useLibrary(lib, persist = true) {
   library = lib;
   if (persist) {
@@ -447,13 +468,13 @@ function drawFill(t) {
 }
 
 // ---------- rounds ----------
-let mode = store.get('mode', 'daily'), lang = store.get('lang', 'all'), round = null, roundSeq = 0;
-const pool = () => { const p = lang === 'all' ? songs : songs.filter(s => s.lang === lang); return p.length ? p : songs; };
-const saveKey = () => `${library.kind}:${mode}:${lang}`;
+let mode = store.get('mode', 'daily'), lang = store.get('lang', null) || 'all', round = null, roundSeq = 0;
+const pool = () => { const all = active().songs, p = lang === 'all' ? all : all.filter(s => s.lang === lang); return p.length ? p : all; };
+const saveKey = () => mode === 'daily' ? `popular:daily:${lang}` : `${library.kind}:endless:${lang}`;
 
 function dailyOrder() {
   const p = pool(), order = [...p.keys()];
-  const seed = library.kind === 'history' ? `${settings.min}:${settings.old}` : library.kind;
+  const seed = 'popular';
   const r = rng(hash(`${seed}:${lang}:${p.length}`));
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const start = dayNum(today()) % p.length;
@@ -476,11 +497,11 @@ async function startRound(forceNew) {
   $('mEndless').classList.toggle('on', mode === 'endless');
   [...$('langs').children].forEach(b => b.classList.toggle('on', b.dataset.l === lang));
   $('inp').value = ''; selected = null; hideSugg(); $('submitBtn').disabled = true;
-  if (!songs.length) { round = null; showLoading('No songs match your settings — change them in ⚙︎'); return; }
+  if (!active().songs.length) { round = null; showLoading('No songs match your settings — change them in ⚙︎'); return; }
 
   const saved = store.get(saveKey(), null);
   let song = null, base = null;
-  if (mode === 'daily' && saved && saved.date === today()) { song = songs.find(s => s.id === saved.id); base = saved; }
+  if (mode === 'daily' && saved && saved.date === today()) { song = active().songs.find(s => s.id === saved.id); base = saved; }
   if (mode === 'endless' && saved && !saved.done && !forceNew) { song = pool().find(s => s.id === saved.id); base = saved; }
   showLoading('Finding a song…');
   try {
@@ -497,7 +518,7 @@ function showLoading(msg) {
   $('loading').textContent = msg; $('loading').classList.remove('hidden');
   $('rows').innerHTML = ''; ['inputArea', 'doneArea', 'revealBox'].forEach(id => $(id).classList.add('hidden'));
   $('playBtn').disabled = true;
-  $('subL').textContent = library ? `${srcName()} · ${pool().length}` : '';
+  $('subL').textContent = mode === 'daily' ? 'Daily · Popular hits' : `Endless · ${srcName()}`;
 }
 function save() { const { song, ...rest } = round; store.set(saveKey(), rest); }
 
@@ -528,12 +549,14 @@ function render() {
     return `<div class="row ${e.type}"><span class="tag">${tag}</span><span class="t" dir="auto">${e.text ? esc(e.text) : ''}</span></div>`;
   }).join('');
   refreshBar();
-  $('subL').textContent = `${mode === 'daily' ? round.date : 'Endless'} · ${srcName()}`;
+  $('subL').textContent = mode === 'daily' ? `Daily · ${round.date}` : `Endless · ${srcName()}`;
   $('skipBtn').textContent = round.stage < STAGES.length - 1 ? `Skip (+${+(STAGES[round.stage + 1] - STAGES[round.stage]).toFixed(1)}s)` : 'Reveal';
   $('inputArea').classList.toggle('hidden', round.done);
   $('doneArea').classList.toggle('hidden', !round.done);
   $('revealBox').classList.toggle('hidden', !round.done);
-  $('nextBtn').textContent = mode === 'daily' ? 'Play endless' : 'Next song';
+  $('nextBtn').classList.toggle('hidden', mode === 'daily');
+  $('dailyNext').classList.toggle('hidden', mode !== 'daily');
+  $('mySongs').textContent = library.kind === 'popular' ? '🟢 My Spotify songs' : `🎧 ${srcName()}`;
   if (round.done) {
     const s = round.song;
     $('rVerdict').textContent = round.won ? `Got it in ${STAGE_LABELS[g.length - 1]}` : 'Not this time';
@@ -559,7 +582,7 @@ const langOk = c => lang === 'all' || c.he === (lang === 'he');
 function localSearch(q) {
   const nq = norm(q); if (!nq) return [];
   const toks = nq.split(' '), out = [];
-  for (const c of catalog) {
+  for (const c of active().catalog) {
     if (!langOk(c) || !toks.every(t => c.n.includes(t))) continue;
     out.push([(c.nt.startsWith(nq) ? 0 : c.nt.includes(nq) ? 1 : c.n.startsWith(nq) ? 2 : 3) * 1000 + c.t.length, c]);
     if (out.length > 400) break;
@@ -626,13 +649,20 @@ function submit() {
 $('submitBtn').onclick = submit;
 $('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); advance({ type: 'skip' }); };
 $('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
-$('nextBtn').onclick = () => { if (mode === 'daily') { mode = 'endless'; store.set('mode', mode); } startRound(true); };
+$('nextBtn').onclick = () => startRound(true);
+const goEndless = () => { mode = 'endless'; store.set('mode', mode); startRound(true); };
+$('moreHits').onclick = () => { useLibrary(popularLibrary()); goEndless(); };
+$('mySongs').onclick = () => {
+  if (library.kind !== 'popular') goEndless();
+  else if (SPOTIFY_CLIENT_ID) { $('srcMsg').textContent = 'Log in with Spotify, or upload your full listening history:'; refreshSetModal(); $('setModal').classList.remove('hidden'); }
+  else $('setBtn').click();
+};
 $('mDaily').onclick = () => { mode = 'daily'; store.set('mode', mode); startRound(); };
 $('mEndless').onclick = () => { mode = 'endless'; store.set('mode', mode); startRound(); };
 $('langs').onclick = e => {
   const b = e.target.closest('[data-l]'); if (!b) return;
   lang = b.dataset.l; store.set('lang', lang);
-  if (lang !== 'all' && !songs.some(s => s.lang === lang)) toast('No songs in that language — showing all');
+  if (lang !== 'all' && !active().songs.some(s => s.lang === lang)) toast('No songs in that language — showing all');
   startRound();
 };
 document.addEventListener('keydown', e => {
@@ -666,7 +696,7 @@ function refreshSetModal() {
   $('srcFile').classList.toggle('on', library.kind === 'history');
   $('srcSpotify').disabled = !SPOTIFY_CLIENT_ID;
   $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'Your top & saved songs · invited accounts only' : 'Not set up yet';
-  $('srcNow').textContent = `Playing: ${srcName()} · ${songs.length.toLocaleString()} songs`;
+  $('srcNow').textContent = `Now: ${srcName()} · ${pools.user.songs.length.toLocaleString()} songs`;
   $('histFilters').classList.toggle('hidden', library.kind !== 'history');
   if (library.kind === 'history') {
     $('sMin').value = settings.min; $('sOld').value = settings.old;
@@ -677,10 +707,13 @@ $('setBtn').onclick = () => { $('srcMsg').textContent = ''; refreshSetModal(); $
 $('sMin').onchange = $('sOld').onchange = () => {
   $('sCount').textContent = `${countFor(+$('sMin').value, +$('sOld').value).toLocaleString()} songs match · ${library.tracks.length.toLocaleString()} in your history`;
 };
-$('srcPopular').onclick = () => { useLibrary(popularLibrary()); refreshSetModal(); };
+let srcChanged = false;
+$('srcPopular').onclick = () => { useLibrary(popularLibrary()); srcChanged = true; refreshSetModal(); };
 $('srcSpotify').onclick = () => { if (SPOTIFY_CLIENT_ID) spotifyLogin(); };
 $('sSave').onclick = () => {
   $('setModal').classList.add('hidden');
+  if (srcChanged && mode === 'daily') { mode = 'endless'; store.set('mode', mode); }
+  srcChanged = false;
   if (library.kind === 'history') {
     const n = { min: +$('sMin').value, old: +$('sOld').value };
     if (n.min !== settings.min || n.old !== settings.old) { settings = n; store.set('settings', settings); buildPool(); }
@@ -693,7 +726,7 @@ $('filePick').onchange = async e => {
   $('srcMsg').style.color = ''; $('srcMsg').textContent = 'Reading your history…';
   try {
     const n = await importFiles(files);
-    $('srcMsg').textContent = `Loaded ${n.toLocaleString()} streams.`;
+    $('srcMsg').textContent = `Loaded ${n.toLocaleString()} streams.`; srcChanged = true;
     refreshSetModal();
   } catch (err) { $('srcMsg').style.color = 'var(--bad)'; $('srcMsg').textContent = err.message; }
   e.target.value = '';
@@ -713,9 +746,19 @@ buildBar();
     if (qs.has('error')) toast('Spotify login cancelled');
     else {
       showLoading('Loading your Spotify songs…');
-      try { const n = await spotifyCallback(qs.get('code')); toast(`Loaded ${n} songs from Spotify`); }
+      try { const n = await spotifyCallback(qs.get('code')); toast(`Loaded ${n} songs from Spotify`); mode = 'endless'; store.set('mode', mode); }
       catch (err) { toast(err.message); }
     }
+  }
+  if (store.get('lang', null) === null) {
+    $('langModal').classList.remove('hidden');
+    showLoading('');
+    $('langPick').onclick = e => {
+      const b = e.target.closest('[data-pick]'); if (!b) return;
+      lang = b.dataset.pick; store.set('lang', lang);
+      $('langModal').classList.add('hidden'); startRound();
+    };
+    return;
   }
   startRound();
 })();
