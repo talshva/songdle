@@ -332,9 +332,10 @@ async function spotifyCallback(code) {
   const api = async path => {
     const res = await fetch(path.startsWith('http') ? path : 'https://api.spotify.com/v1/' + path,
       { headers: { Authorization: 'Bearer ' + tok.access_token } });
-    if (!res.ok) throw new Error('Spotify ' + res.status);
+    if (!res.ok) { lastStatus = res.status; throw new Error('Spotify ' + res.status); }
     return res.json();
   };
+  let lastStatus = 0;
   const agg = new Map();
   const add = (t, w) => {
     if (!t || !t.name || !t.artists || !t.artists[0]) return;
@@ -353,7 +354,11 @@ async function spotifyCallback(code) {
     while (next && pages++ < 20) { const d = await api(next); d.items.forEach(i => add(i.track, 1)); next = d.next; }
   } catch {}
   try { (await api('me/player/recently-played?limit=50')).items.forEach(i => add(i.track, 1)); } catch {}
-  if (!agg.size) throw new Error("Spotify didn't return any songs for this account.");
+  if (!agg.size) throw new Error(
+    lastStatus === 403 ? "Spotify blocked this account — the game's owner needs to add your Spotify email under User Management."
+    : lastStatus === 429 ? 'Spotify is rate-limiting right now — try again in a few minutes.'
+    : lastStatus ? `Spotify error ${lastStatus} — try again later.`
+    : "Spotify didn't return any songs for this account.");
   // plays isn't known from the API; keep a 'score' only for ordering, hide it in the UI
   const tracks = [...agg.values()].map(e => (e[4] = null, e));
   useLibrary({ kind: 'spotify', name, imported: today(), tracks });
@@ -733,7 +738,7 @@ $('filePick').onchange = async e => {
 };
 
 let tt;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1800); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), Math.max(1800, msg.length * 60)); }
 
 // ---------- boot ----------
 buildBar();
