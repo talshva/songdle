@@ -474,7 +474,7 @@ const saveKey = () => mode === 'daily' ? `popular:daily:${lang}` : `${library.ki
 
 function dailyOrder() {
   const p = pool(), order = [...p.keys()];
-  const seed = 'popular';
+  const seed = 'popular-v2';
   const r = rng(hash(`${seed}:${lang}:${p.length}`));
   for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   const start = dayNum(today()) % p.length;
@@ -737,6 +737,17 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 
 // ---------- boot ----------
 buildBar();
+// One-time reset when DATA_VERSION changes: clears game progress, stats and language choice;
+// keeps loaded Spotify songs and cached clip lookups.
+const DATA_VERSION = 2;
+if (store.get('ver', 1) !== DATA_VERSION) {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith('songdle:') &&
+      !['songdle:library', 'songdle:itunes', 'songdle:settings'].includes(k)).forEach(k => localStorage.removeItem(k));
+  } catch {}
+  store.set('ver', DATA_VERSION);
+  mode = 'daily'; lang = 'all';
+}
 (async () => {
   const qs = new URLSearchParams(location.search);
   const saved = store.get('library', null);
