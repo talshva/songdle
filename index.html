@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e0d13">
+<title>Songdle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --bg:#0e0d13; --panel:#17161f; --line:#2a2834; --text:#f2f0f7; --dim:#9a96a8;
+    --accent:#ff5c8a; --accent2:#ffb547; --ok:#3ddc84; --bad:#ff4d4d; --skip:#5a5668;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 Inter,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  body{min-height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .app{max-width:520px;margin:0 auto;padding:16px 16px 28px;display:flex;flex-direction:column;min-height:100dvh}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  h1{font:700 26px/1 "Space Grotesk",sans-serif;margin:0;letter-spacing:-.5px}
+  h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .modes{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .modes button{border:0;background:none;color:var(--dim);font:600 13px Inter;padding:6px 12px;border-radius:999px;cursor:pointer}
+  .modes button.on{background:var(--text);color:var(--bg)}
+  .iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--text);width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:16px}
+  .sub{color:var(--dim);font-size:13px;margin:10px 0 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .langs button{padding:4px 10px;font-size:12px}
+  .rows{display:flex;flex-direction:column;gap:8px}
+  .row{height:44px;border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:14px;color:var(--dim);overflow:hidden;white-space:nowrap}
+  .row .tag{font:600 11px Inter;letter-spacing:.5px;text-transform:uppercase;padding:3px 7px;border-radius:6px;flex:none}
+  .row.skip .tag{background:var(--skip);color:var(--text)}
+  .row.wrong{color:var(--text)} .row.wrong .tag{background:var(--bad);color:#fff}
+  .row.right{color:var(--text);border-color:var(--ok)} .row.right .tag{background:var(--ok);color:#06210f}
+  .row.cur{border-color:var(--text)}
+  .row .t{overflow:hidden;text-overflow:ellipsis}
+  .spacer{flex:1;min-height:16px}
+  .bar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0 4px}
+  .seg{height:12px;border-radius:4px;background:#24222d;position:relative;overflow:hidden}
+  .seg.open{background:#3a3746}
+  .seg i{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .labels{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;color:var(--dim);font-size:12px;text-align:center}
+  .labels .open{color:var(--text);font-weight:600}
+  .playwrap{display:flex;justify-content:center;margin:18px 0}
+  .play{width:76px;height:76px;border-radius:50%;border:0;background:var(--text);color:var(--bg);cursor:pointer;display:grid;place-items:center;transition:transform .1s}
+  .play:active{transform:scale(.94)} .play:disabled{opacity:.4}
+  .play svg{width:30px;height:30px}
+  .guess{position:relative}
+  .guess input{width:100%;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:16px Inter;padding:0 14px;outline:none}
+  .guess input:focus{border-color:var(--accent)}
+  .sugg{position:absolute;left:0;right:0;bottom:56px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:290px;overflow:auto;display:none;z-index:5;box-shadow:0 -10px 30px #0008}
+  .sugg.show{display:block}
+  .sugg div{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}
+  .sugg div:last-child{border-bottom:0}
+  .sugg div.hi{background:#26232f}
+  .sugg b{font-weight:600} .sugg small{color:var(--dim);display:block;font-size:12px}
+  .actions{display:flex;gap:10px;margin-top:10px}
+  .btn{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:600 15px Inter;cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn:disabled{opacity:.4;cursor:default}
+  .reveal{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px;display:flex;gap:14px;align-items:center;margin-top:4px}
+  .reveal img{width:84px;height:84px;border-radius:10px;object-fit:cover;background:#24222d;flex:none}
+  .reveal .meta{min-width:0}
+  .reveal .verdict{font:700 13px Inter;letter-spacing:.6px;text-transform:uppercase}
+  .reveal .song{font:700 20px/1.2 "Space Grotesk";margin:4px 0 2px}
+  .reveal .art{color:var(--dim);font-size:14px}
+  .reveal .facts{color:var(--dim);font-size:12px;margin-top:6px}
+  .reveal a{color:var(--ok);font-weight:600;font-size:14px;text-decoration:none;display:inline-block;margin-top:8px}
+  .hidden{display:none!important}
+  .toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast.show{opacity:1}
+  .modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:10;padding:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:420px;max-height:90dvh;overflow:auto}
+  .card h2{font:700 20px "Space Grotesk";margin:0 0 12px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-bottom:16px}
+  .stats b{display:block;font:700 26px "Space Grotesk"} .stats span{font-size:11px;color:var(--dim)}
+  .dist div{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}
+  .dist em{font-style:normal;width:44px;color:var(--dim)}
+  .dist i{background:var(--skip);height:20px;border-radius:4px;min-width:22px;text-align:right;padding-right:6px;font-style:normal;font-weight:600;line-height:20px}
+  .dist i.ok{background:var(--ok);color:#06210f}
+  .setup p,.setup li{color:var(--dim);font-size:14px}
+  .setup code{background:#24222d;padding:1px 5px;border-radius:4px;color:var(--text);font-size:13px}
+  .setup label.btn{display:grid;place-items:center;margin-top:8px}
+
+  .hdr-r{display:flex;gap:6px}
+  .field{margin:14px 0}
+  .field label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
+  .field select{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:#1f1d28;color:var(--text);font:15px Inter;padding:0 10px}
+  .note{font-size:12px;color:var(--dim)}
+  .loading{color:var(--dim);text-align:center;padding:30px 0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Song<span>dle</span></h1>
+    <div class="modes"><button id="mDaily" class="on">Daily</button><button id="mEndless">Endless</button></div>
+    <div class="hdr-r">
+      <button class="iconbtn" id="statsBtn" aria-label="Stats">▥</button>
+      <button class="iconbtn" id="setBtn" aria-label="Settings">⚙︎</button>
+    </div>
+  </header>
+
+  <div id="game" class="hidden" style="display:flex;flex-direction:column;flex:1">
+    <div class="sub"><span id="subL"></span>
+      <div class="modes langs" id="langs"><button data-l="all">All</button><button data-l="en">English</button><button data-l="he">עברית</button></div>
+    </div>
+    <div class="rows" id="rows"></div>
+    <div class="loading hidden" id="loading">Finding a song…</div>
+    <div class="spacer"></div>
+
+    <div id="revealBox" class="hidden">
+      <div class="reveal">
+        <img id="rArt" alt="">
+        <div class="meta">
+          <div class="verdict" id="rVerdict"></div>
+          <div class="song" id="rTitle" dir="auto"></div>
+          <div class="art" id="rArtist" dir="auto"></div>
+          <div class="facts" id="rFacts"></div>
+          <a id="rLink" href="#" target="_blank" rel="noopener">Open in Spotify ↗</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="bar" id="bar"></div>
+    <div class="labels" id="labels"></div>
+    <div class="playwrap"><button class="play" id="playBtn" aria-label="Play">
+      <svg viewBox="0 0 24 24" fill="currentColor" id="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
+
+    <div id="inputArea">
+      <div class="guess">
+        <div class="sugg" id="sugg"></div>
+        <input id="inp" dir="auto" placeholder="Know it? Search for the song…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="actions">
+        <button class="btn" id="skipBtn">Skip</button>
+        <button class="btn primary" id="submitBtn" disabled>Submit</button>
+      </div>
+    </div>
+    <div class="actions hidden" id="doneArea">
+      <button class="btn" id="shareBtn">Copy result</button>
+      <button class="btn primary" id="nextBtn">Next song</button>
+    </div>
+  </div>
+
+  <div id="setup" class="setup hidden">
+    <h2 style="font:700 22px 'Space Grotesk';margin:24px 0 8px">Load your Spotify history</h2>
+    <ol>
+      <li>In Safari open <b>spotify.com/account/privacy</b>, tick <b>Extended streaming history</b> and request it.</li>
+      <li>When Spotify's email arrives, download the zip — it lands in the Files app.</li>
+      <li>Pick it here. It's read on your phone only; nothing is uploaded.</li>
+    </ol>
+    <label class="btn primary">Choose Spotify zip / JSON files<input type="file" id="filePick" accept=".zip,.json,application/zip,application/json" multiple hidden></label>
+    <p id="setupMsg" class="note"></p>
+  </div>
+</div>
+
+<div class="modal hidden" id="statsModal"><div class="card">
+  <h2 id="statsTitle">Statistics</h2>
+  <div class="stats" id="statsGrid"></div>
+  <div class="dist" id="dist"></div>
+  <div class="actions"><button class="btn" id="closeStats">Close</button></div>
+</div></div>
+
+<div class="modal hidden" id="setModal"><div class="card">
+  <h2>Which songs</h2>
+  <div class="field"><label>Played at least</label>
+    <select id="sMin"><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option><option value="10">10 times</option><option value="20">20 times</option></select></div>
+  <div class="field"><label>Not played in the last</label>
+    <select id="sOld"><option value="0">— any song (no age filter)</option><option value="90">3 months</option><option value="180">6 months</option><option value="365">1 year</option><option value="730">2 years</option><option value="1095">3 years</option><option value="1825">5 years</option></select></div>
+  <p class="note" id="sCount"></p>
+  <div class="actions"><button class="btn" id="sReimport">Load new data</button><button class="btn primary" id="sSave">Done</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const STAGES = [0.1, 1, 3, 10];
+const STAGE_LABELS = ['0.1s', '1s', '3s', '10s'];
+const MIN_MS = 30000;
+const $ = id => document.getElementById(id);
+const DAY = 864e5;
+
+// ---------- storage (best effort) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('songdle:' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('songdle:' + k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+
+// ---------- text helpers ----------
+const norm = s => (s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+const CLEAN = /\s*[\(\[]\s*(feat\.?|ft\.?|with|from|remaster|remastered|\d{4} remaster|live|radio edit|single version|album version|mono|stereo|deluxe|bonus)[^\)\]]*[\)\]]|\s+-\s+(\d{4}\s+)?(remaster(ed)?|live|radio edit|single version|album version|mono|stereo|from).*$/i;
+const clean = t => (t || '').replace(CLEAN, '').trim() || t;
+const songKey = (title, artist) => norm(clean(title)) + '||' + norm(artist);
+const HEB = /[֐-׿]/;
+function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function dice(a, b) { // bigram similarity 0..1
+  a = norm(a); b = norm(b); if (a === b) return 1; if (a.length < 2 || b.length < 2) return 0;
+  const m = new Map(); for (let i = 0; i < a.length - 1; i++) { const g = a.substr(i, 2); m.set(g, (m.get(g) || 0) + 1); }
+  let hit = 0; for (let i = 0; i < b.length - 1; i++) { const g = b.substr(i, 2), c = m.get(g); if (c) { m.set(g, c - 1); hit++; } }
+  return 2 * hit / (a.length + b.length - 2);
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const dayNum = iso => Math.floor(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / DAY);
+const fmtDay = n => new Date(n * DAY).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+// ---------- library: Spotify import ----------
+// library = { imported, tracks: [[title, artist, album, trackId, plays, firstDay, lastDay], ...] }
+let library = null, settings = store.get('settings', { min: 2, old: 365 });
+let songs = [], catalog = [];
+
+async function importFiles(files) {
+  const agg = new Map(); let streams = 0, jsonFiles = 0;
+  const handle = (name, text) => {
+    const base = name.split('/').pop();
+    if (!/\.json$/i.test(base) || !/^(Streaming_History_Audio|StreamingHistory)/.test(base) || /podcast|video/i.test(base)) return;
+    let data; try { data = JSON.parse(text); } catch { return; }
+    if (!Array.isArray(data)) return;
+    jsonFiles++;
+    for (const r of data) {
+      let t, a, al = '', uri = '', ms, ts;
+      if ('master_metadata_track_name' in r) {
+        t = r.master_metadata_track_name; a = r.master_metadata_album_artist_name;
+        al = r.master_metadata_album_album_name || ''; uri = r.spotify_track_uri || ''; ms = r.ms_played; ts = r.ts;
+      } else if ('trackName' in r) { t = r.trackName; a = r.artistName; ms = r.msPlayed; ts = r.endTime; }
+      if (!t || !a || !ts) continue;
+      streams++;
+      const k = songKey(t, a), d = dayNum(ts.replace(' ', 'T'));
+      let e = agg.get(k);
+      if (!e) agg.set(k, e = [t, a, al, '', 0, d, d]);
+      if (ms >= MIN_MS) e[4]++;
+      if (al && !e[2]) e[2] = al;
+      if (uri.startsWith('spotify:track:') && !e[3]) e[3] = uri.slice(14);
+      if (d < e[5]) e[5] = d; if (d > e[6]) e[6] = d;
+    }
+  };
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
+      if (!window.JSZip) throw new Error('Zip reader failed to load — check your connection, or pick the JSON files instead.');
+      const zip = await JSZip.loadAsync(f);
+      for (const e of Object.values(zip.files)) if (!e.dir && /\.json$/i.test(e.name)) handle(e.name, await e.async('string'));
+    } else handle(f.name, await f.text());
+  }
+  if (!jsonFiles) throw new Error('No Spotify streaming-history files found in that selection.');
+  const tracks = [...agg.values()].filter(e => e[4] >= 1);
+  library = { imported: today(), tracks };
+  if (!store.set('library', library)) toast('Too big to save — you may need to re-load it next time');
+  return { streams, tracks: tracks.length };
+}
+
+function buildPool() {
+  const cutoff = Math.floor(Date.now() / DAY) - settings.old;
+  songs = library.tracks
+    .filter(e => e[4] >= settings.min && (settings.old === 0 || e[6] < cutoff))
+    .map(e => ({ id: hash(songKey(e[0], e[1])).toString(36), title: e[0], artist: e[1], album: e[2], tid: e[3],
+                 plays: e[4], first: e[5], last: e[6], lang: HEB.test(e[0] + e[1] + e[2]) ? 'he' : 'en' }));
+  catalog = library.tracks.map(e => ({ t: e[0], a: e[1], k: songKey(e[0], e[1]), n: norm(e[0] + ' ' + e[1]), nt: norm(e[0]), he: HEB.test(e[0] + e[1]) }));
+}
+
+// ---------- previews from iTunes (looked up one song at a time) ----------
+const lookups = store.get('itunes', {}); // id -> [previewUrl, artUrl] | 0
+function jsonp(url) {
+  return new Promise((res, rej) => {
+    const cb = '__sd' + Math.random().toString(36).slice(2), s = document.createElement('script');
+    const done = () => { clearTimeout(t); delete window[cb]; s.remove(); };
+    const t = setTimeout(() => { done(); rej(new Error('timeout')); }, 12000);
+    window[cb] = d => { done(); res(d); };
+    s.onerror = () => { done(); rej(new Error('network')); };
+    s.src = url + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+async function findPreview(song) {
+  if (song.audio) return true;
+  if (song.id in lookups) { const v = lookups[song.id]; if (v) [song.preview, song.art] = v; return !!v; }
+  const ct = clean(song.title), countries = song.lang === 'he' ? ['il', 'us'] : ['us', 'il'];
+  for (const c of countries) {
+    const q = new URLSearchParams({ term: `${song.artist} ${ct}`, entity: 'song', limit: 15, country: c });
+    const d = await jsonp('https://itunes.apple.com/search?' + q);  // network errors bubble up (not cached)
+    let best = null, bs = 0;
+    for (const it of d.results || []) {
+      if (!it.previewUrl) continue;
+      const sc = 0.6 * dice(ct, clean(it.trackName)) + 0.4 * dice(song.artist, it.artistName);
+      if (sc > bs) { bs = sc; best = it; }
+    }
+    if (best && bs >= 0.6) {
+      lookups[song.id] = [best.previewUrl, (best.artworkUrl100 || '').replace('100x100', '300x300')];
+      store.set('itunes', lookups); [song.preview, song.art] = lookups[song.id]; return true;
+    }
+  }
+  lookups[song.id] = 0; store.set('itunes', lookups); return false;
+}
+
+// ---------- audio ----------
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // iOS: play even on silent switch
+let ctx = null, cur = null, raf = 0;
+const bufCache = new Map(), elCache = new Map();
+const ac = () => ctx || (ctx = new (window.AudioContext || window.webkitAudioContext)());
+function getBuffer(song) {
+  if (!bufCache.has(song.id)) {
+    const p = fetch(song.audio || song.preview).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b => new Promise((res, rej) => ac().decodeAudioData(b, res, rej)));
+    p.catch(() => {});
+    bufCache.set(song.id, p);
+  }
+  return bufCache.get(song.id);
+}
+function getEl(song) { // fallback when the clip can't be fetched (no CORS): plain <audio>
+  if (!elCache.has(song.id)) { const el = new Audio(); el.preload = 'auto'; el.src = song.audio || song.preview; el.load(); elCache.set(song.id, el); }
+  return elCache.get(song.id);
+}
+function preload(song) { getBuffer(song); }
+function stopAudio() {
+  if (cur) { try { cur.stop(); } catch {} cur = null; }
+  cancelAnimationFrame(raf); setPlayIcon(false); drawFill(-1);
+}
+async function play(seconds) {
+  if (cur) { stopAudio(); return; }
+  if (!round || !round.song) return;
+  const c = ac(); if (c.state !== 'running') c.resume().catch(() => {});
+  const song = round.song;
+  let buf = null;
+  try { buf = await Promise.race([getBuffer(song), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 6000))]); } catch {}
+  if (buf) {
+    const dur = Math.min(seconds, buf.duration), src = c.createBufferSource(), g = c.createGain();
+    src.buffer = buf; src.connect(g); g.connect(c.destination);
+    const t0 = c.currentTime + 0.03, fade = Math.min(0.004, dur / 4);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + fade);
+    g.gain.setValueAtTime(1, t0 + dur - fade); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    src.start(t0, 0, dur);
+    const me = cur = { stop: () => src.stop() };
+    src.onended = () => { if (cur === me) stopAudio(); };
+    animate(me, () => c.currentTime - t0);
+  } else {
+    const el = getEl(song);
+    try { el.currentTime = 0; await el.play(); } catch (e) { toast('Could not play this clip'); return; }
+    const t0 = performance.now(), dur = seconds;
+    const tm = setTimeout(() => { if (cur === me) stopAudio(); }, dur * 1000);
+    const me = cur = { stop: () => { clearTimeout(tm); el.pause(); } };
+    animate(me, () => (performance.now() - t0) / 1000);
+  }
+}
+function animate(me, elapsed) {
+  setPlayIcon(true);
+  const tick = () => { if (cur !== me) return; drawFill(Math.max(0, elapsed())); raf = requestAnimationFrame(tick); };
+  tick();
+}
+function setPlayIcon(on) { $('playIco').innerHTML = on ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>' : '<path d="M7 4.5v15l13-7.5z"/>'; }
+
+// ---------- progress bar ----------
+function buildBar() {
+  $('bar').innerHTML = STAGES.map(() => '<div class="seg"><i></i></div>').join('');
+  $('labels').innerHTML = STAGE_LABELS.map(l => `<span>${l}</span>`).join('');
+}
+function refreshBar() {
+  const m = round.done ? STAGES.length - 1 : round.stage;
+  [...$('bar').children].forEach((s, i) => s.classList.toggle('open', i <= m));
+  [...$('labels').children].forEach((s, i) => s.classList.toggle('open', i <= m));
+}
+function drawFill(t) {
+  [...$('bar').children].forEach((s, i) => {
+    const lo = i ? STAGES[i - 1] : 0, hi = STAGES[i];
+    s.firstChild.style.width = (t < 0 ? 0 : Math.max(0, Math.min(1, (t - lo) / (hi - lo)))) * 100 + '%';
+  });
+}
+
+// ---------- rounds ----------
+let mode = store.get('mode', 'daily'), lang = store.get('lang', 'all'), round = null, roundSeq = 0;
+const pool = () => { const p = lang === 'all' ? songs : songs.filter(s => s.lang === lang); return p.length ? p : songs; };
+const saveKey = () => `${mode}:${lang}`;
+
+function dailyOrder() {
+  const p = pool(), order = [...p.keys()], r = rng(hash(`${settings.min}:${settings.old}:${lang}:${p.length}`));
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const start = dayNum(today()) % p.length;
+  return [...order.slice(start), ...order.slice(0, start)].map(i => p[i]);
+}
+function endlessOrder() {
+  const p = pool(), recent = new Set(store.get('recent', []).slice(-Math.floor(p.length * 0.7)));
+  const fresh = p.filter(s => !recent.has(s.id)), src = fresh.length ? fresh : p;
+  return [...src].sort(() => Math.random() - 0.5).slice(0, 25);
+}
+async function firstPlayable(cands) {
+  for (const s of cands.slice(0, 25)) {
+    try { if (await findPreview(s)) return s; }
+    catch { throw new Error('offline'); }
+  }
+  return null;
+}
+
+async function startRound(forceNew) {
+  stopAudio();
+  const seq = ++roundSeq;
+  $('mDaily').classList.toggle('on', mode === 'daily');
+  $('mEndless').classList.toggle('on', mode === 'endless');
+  [...$('langs').children].forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+  $('inp').value = ''; selected = null; hideSugg(); $('submitBtn').disabled = true;
+  if (!songs.length) { round = null; showLoading('No songs match your settings — loosen them in ⚙︎'); return; }
+
+  const saved = store.get(saveKey(), null);
+  let song = null, base = null;
+  if (mode === 'daily' && saved && saved.date === today()) { song = songs.find(s => s.id === saved.id); base = saved; }
+  if (mode === 'endless' && saved && !saved.done && !forceNew) { song = pool().find(s => s.id === saved.id); base = saved; }
+  showLoading('Finding a song…');
+  try {
+    if (song) { if (!(await findPreview(song))) song = null; }
+    if (!song) { base = null; song = await firstPlayable(mode === 'daily' ? dailyOrder() : endlessOrder()); }
+  } catch { if (seq === roundSeq) showLoading("Can't reach iTunes for the clip — check your connection and tap a mode to retry."); return; }
+  if (seq !== roundSeq) return;
+  if (!song) { showLoading('No previews found for these songs — try another language or settings.'); return; }
+  if (mode === 'endless' && !base) store.set('recent', [...store.get('recent', []), song.id].slice(-800));
+  round = base ? { ...base, song } : { date: today(), id: song.id, stage: 0, guesses: [], done: false, won: false, song };
+  save(); preload(song); render();
+}
+function showLoading(msg) {
+  $('loading').textContent = msg; $('loading').classList.remove('hidden');
+  $('rows').innerHTML = ''; ['inputArea', 'doneArea', 'revealBox'].forEach(id => $(id).classList.add('hidden'));
+  $('playBtn').disabled = true;
+  $('subL').textContent = (mode === 'daily' ? 'Daily' : 'Endless') + ` · ${pool().length} songs`;
+}
+function save() { const { song, ...rest } = round; store.set(saveKey(), rest); }
+
+function advance(entry) {
+  round.guesses.push(entry);
+  if (entry.type === 'right') { round.done = round.won = true; }
+  else if (round.stage >= STAGES.length - 1) round.done = true;
+  else round.stage++;
+  if (round.done) recordStats();
+  save(); render();
+  if (round.done) setTimeout(() => play(10), 250);
+}
+function recordStats() {
+  const st = store.get('stats:' + mode, { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0] });
+  st.played++;
+  if (round.won) { st.won++; st.streak++; st.best = Math.max(st.best, st.streak); st.dist[round.guesses.length - 1]++; }
+  else { st.streak = 0; st.dist[4]++; }
+  store.set('stats:' + mode, st);
+}
+
+function render() {
+  $('loading').classList.add('hidden'); $('playBtn').disabled = false;
+  const g = round.guesses;
+  $('rows').innerHTML = STAGES.map((_, i) => {
+    const e = g[i];
+    if (!e) return `<div class="row ${i === round.stage && !round.done ? 'cur' : ''}"><span class="t">${STAGE_LABELS[i]}</span></div>`;
+    const tag = e.type === 'skip' ? 'Skipped' : e.type === 'wrong' ? 'Wrong' : 'Correct';
+    return `<div class="row ${e.type}"><span class="tag">${tag}</span><span class="t" dir="auto">${e.text ? esc(e.text) : ''}</span></div>`;
+  }).join('');
+  refreshBar();
+  $('subL').textContent = (mode === 'daily' ? `Daily · ${round.date}` : 'Endless') + ` · ${pool().length} songs`;
+  $('skipBtn').textContent = round.stage < STAGES.length - 1 ? `Skip (+${+(STAGES[round.stage + 1] - STAGES[round.stage]).toFixed(1)}s)` : 'Reveal';
+  $('inputArea').classList.toggle('hidden', round.done);
+  $('doneArea').classList.toggle('hidden', !round.done);
+  $('revealBox').classList.toggle('hidden', !round.done);
+  $('nextBtn').textContent = mode === 'daily' ? 'Play endless' : 'Next song';
+  if (round.done) {
+    const s = round.song;
+    $('rVerdict').textContent = round.won ? `Got it in ${STAGE_LABELS[g.length - 1]}` : 'Not this time';
+    $('rVerdict').style.color = round.won ? 'var(--ok)' : 'var(--bad)';
+    $('rTitle').textContent = s.title;
+    $('rArtist').textContent = s.artist + (s.album ? ' · ' + s.album : '');
+    $('rFacts').textContent = `You played it ${s.plays}× · last ${fmtDay(s.last)}`;
+    $('rLink').href = s.tid ? `https://open.spotify.com/track/${s.tid}` : 'https://open.spotify.com/search/' + encodeURIComponent(s.artist + ' ' + s.title);
+    const img = $('rArt'); img.style.display = 'none';
+    img.onload = () => img.style.display = ''; img.onerror = () => img.style.display = 'none';
+    if (s.art) img.src = s.art; else img.removeAttribute('src');
+  }
+}
+
+// ---------- autocomplete ----------
+let selected = null, hi = -1, results = [];
+function search(q) {
+  const nq = norm(q); if (!nq) return [];
+  const toks = nq.split(' '), out = [];
+  for (const c of catalog) {
+    if (lang !== 'all' && c.he !== (lang === 'he')) continue;
+    if (!toks.every(t => c.n.includes(t))) continue;
+    out.push([(c.nt.startsWith(nq) ? 0 : c.nt.includes(nq) ? 1 : c.n.startsWith(nq) ? 2 : 3) * 1000 + c.t.length, c]);
+    if (out.length > 400) break;
+  }
+  return out.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+}
+function showSugg() {
+  const box = $('sugg'), typed = $('inp').value.trim();
+  box.innerHTML = results.length
+    ? results.map((c, i) => `<div dir="auto" data-i="${i}" class="${i === hi ? 'hi' : ''}"><b>${esc(c.t)}</b><small>${esc(c.a)}</small></div>`).join('')
+    : '<div style="color:var(--dim);cursor:default">Not in your library</div>';
+  box.classList.toggle('show', !!typed);
+}
+function hideSugg() { $('sugg').classList.remove('show'); hi = -1; }
+function pick(c) { selected = c; $('inp').value = `${c.t} — ${c.a}`; hideSugg(); $('submitBtn').disabled = false; }
+$('inp').addEventListener('input', () => { selected = null; $('submitBtn').disabled = true; hi = -1; results = search($('inp').value); showSugg(); });
+$('inp').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!results.length) return; e.preventDefault();
+    hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; showSugg();
+  } else if (e.key === 'Enter') { e.preventDefault(); if (selected) submit(); else if (results.length) pick(results[Math.max(hi, 0)]); }
+  else if (e.key === 'Escape') hideSugg();
+});
+$('sugg').addEventListener('pointerdown', e => { const d = e.target.closest('[data-i]'); if (!d) return; e.preventDefault(); pick(results[+d.dataset.i]); });
+$('inp').addEventListener('blur', () => setTimeout(hideSugg, 150));
+
+function submit() {
+  if (!selected || !round || round.done) return;
+  stopAudio();
+  const s = round.song;
+  const right = selected.k === songKey(s.title, s.artist);
+  advance({ type: right ? 'right' : 'wrong', text: `${selected.t} — ${selected.a}` });
+  if (!right) toast('Nope');
+  $('inp').value = ''; selected = null; $('submitBtn').disabled = true; $('inp').blur();
+}
+
+// ---------- controls ----------
+$('submitBtn').onclick = submit;
+$('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); advance({ type: 'skip' }); };
+$('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
+$('nextBtn').onclick = () => { if (mode === 'daily') { mode = 'endless'; store.set('mode', mode); } startRound(true); };
+$('mDaily').onclick = () => { mode = 'daily'; store.set('mode', mode); if (library) startRound(); };
+$('mEndless').onclick = () => { mode = 'endless'; store.set('mode', mode); if (library) startRound(); };
+$('langs').onclick = e => {
+  const b = e.target.closest('[data-l]'); if (!b || !library) return;
+  lang = b.dataset.l; store.set('lang', lang);
+  if (lang !== 'all' && !songs.some(s => s.lang === lang)) toast('No songs in that language — showing all');
+  startRound();
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || !round) return;
+  if (e.code === 'Space') { e.preventDefault(); $('playBtn').click(); }
+});
+$('shareBtn').onclick = async () => {
+  const cells = STAGES.map((_, i) => { const e = round.guesses[i]; return !e ? '⬜' : e.type === 'right' ? '🟩' : e.type === 'wrong' ? '🟥' : '⬛'; }).join('');
+  const txt = `Songdle${mode === 'daily' ? ' ' + round.date : ''}\n🔊${cells}`;
+  try { await navigator.clipboard.writeText(txt); toast('Copied'); } catch { toast(txt); }
+};
+
+// stats
+$('statsBtn').onclick = () => {
+  const st = store.get('stats:' + mode, { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0] });
+  $('statsTitle').textContent = (mode === 'daily' ? 'Daily' : 'Endless') + ' stats';
+  $('statsGrid').innerHTML = [['Played', st.played], ['Win %', st.played ? Math.round(100 * st.won / st.played) : 0], ['Streak', st.streak], ['Best', st.best]]
+    .map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  const mx = Math.max(1, ...st.dist);
+  $('dist').innerHTML = [...STAGE_LABELS, '✗'].map((l, i) =>
+    `<div><em>${l}</em><i class="${i < 4 ? 'ok' : ''}" style="width:${8 + 82 * st.dist[i] / mx}%">${st.dist[i]}</i></div>`).join('');
+  $('statsModal').classList.remove('hidden');
+};
+$('closeStats').onclick = () => $('statsModal').classList.add('hidden');
+
+// settings
+function countFor(min, old) { const cut = Math.floor(Date.now() / DAY) - old; return library ? library.tracks.filter(e => e[4] >= min && (old === 0 || e[6] < cut)).length : 0; }
+function updateCount() { $('sCount').textContent = library ? `${countFor(+$('sMin').value, +$('sOld').value).toLocaleString()} songs match · ${library.tracks.length.toLocaleString()} in your history` : ''; }
+$('setBtn').onclick = () => { if (!library) return; $('sMin').value = settings.min; $('sOld').value = settings.old; updateCount(); $('setModal').classList.remove('hidden'); };
+$('sMin').onchange = $('sOld').onchange = updateCount;
+$('sSave').onclick = () => {
+  const n = { min: +$('sMin').value, old: +$('sOld').value };
+  $('setModal').classList.add('hidden');
+  if (n.min !== settings.min || n.old !== settings.old) { settings = n; store.set('settings', settings); buildPool(); startRound(true); }
+};
+$('sReimport').onclick = () => { $('setModal').classList.add('hidden'); $('game').classList.add('hidden'); $('setup').classList.remove('hidden'); };
+['statsModal', 'setModal'].forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id) $(id).classList.add('hidden'); }));
+
+let tt;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 1600); }
+
+$('filePick').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  $('setupMsg').style.color = ''; $('setupMsg').textContent = 'Reading your history…';
+  try {
+    const r = await importFiles(files);
+    buildPool();
+    $('setupMsg').textContent = `${r.streams.toLocaleString()} streams · ${r.tracks.toLocaleString()} songs · ${songs.length.toLocaleString()} in the game`;
+    enterGame();
+  } catch (err) { $('setupMsg').style.color = 'var(--bad)'; $('setupMsg').textContent = err.message; }
+  e.target.value = '';
+};
+function enterGame() { $('setup').classList.add('hidden'); $('game').classList.remove('hidden'); startRound(); }
+
+// ---------- boot ----------
+buildBar();
+library = store.get('library', null);
+if (library && library.tracks && library.tracks.length) { buildPool(); enterGame(); }
+else $('setup').classList.remove('hidden');
+})();
+</script>
+</body>
+</html>
