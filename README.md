@@ -1,6 +1,6 @@
 # Songdle
 
-Guess the song from 0.1s → 1s → 3s → 10s clips. Live at https://talshva.github.io/songdle/
+Guess the song from 0.1s → 1s → 3s → 10s clips. Live at https://talshva.github.io/Songdle/
 
 **Song sources** (⚙︎):
 - **Popular hits** (default) — built-in Hebrew + English hits, no login. Everyone gets the same daily song.
