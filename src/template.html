@@ -102,7 +102,9 @@
   <div class="src">
     <button id="srcPopular"><span class="ico">🔥</span><span>Popular hits<small>Well-known Hebrew &amp; English songs · no login</small></span></button>
     <button id="srcSpotify"><span class="ico">🟢</span><span>Log in with Spotify<small id="spNote">Your top &amp; saved songs</small></span></button>
-    <label id="srcFile"><span class="ico">📦</span><span>Upload Spotify history<small>Your full listening history zip · stays on this phone</small></span>
+    <label id="srcCsv"><span class="ico">📋</span><span>Import my playlists — any account<small>1. Open <a href="https://exportify.app" target="_blank" rel="noopener" style="color:var(--ok);font-weight:600">exportify.app</a>, log in, export Liked Songs or playlists<br>2. Tap here and pick the CSV / zip</small></span>
+      <input type="file" id="csvPick" accept=".csv,.zip,text/csv,application/zip" multiple hidden></label>
+    <label id="srcFile"><span class="ico">📦</span><span>Upload Spotify history<small>Full listening history zip from Spotify's privacy page</small></span>
       <input type="file" id="filePick" accept=".zip,.json,application/zip,application/json" multiple hidden></label>
   </div>
   <p class="note" id="srcMsg"></p>
@@ -196,7 +198,54 @@ function useLibrary(lib, persist = true) {
   buildPool();
 }
 const srcName = () => library.kind === 'popular' ? 'Popular hits'
-  : library.kind === 'spotify' ? `Spotify${library.name ? ' · ' + library.name : ''}` : 'Your history';
+  : library.kind === 'spotify' ? `Spotify${library.name ? ' · ' + library.name : ''}`
+  : library.kind === 'csv' ? 'Your playlists' : 'Your history';
+
+// ---------- source: playlist CSVs (Exportify, TuneMyMusic, …) ----------
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(f); f = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+function csvTracks(text, agg) {
+  const rows = parseCSV(text); if (rows.length < 2) return 0;
+  const h = rows[0].map(x => x.trim().toLowerCase());
+  const ti = h.findIndex(x => /^(track name|track|title|song|song name|name)$/.test(x));
+  const ai = h.findIndex(x => /^artist/.test(x));
+  if (ti < 0 || ai < 0) return 0;
+  const ui = h.findIndex(x => /uri|spotify id|track id/.test(x)), li = h.findIndex(x => /^album( name)?$/.test(x));
+  let n = 0;
+  for (const r of rows.slice(1)) {
+    const t = (r[ti] || '').trim(), a = (r[ai] || '').split(/\s*[;,]\s*/)[0].trim();
+    if (!t || !a) continue;
+    const k = songKey(t, a), uri = ui >= 0 ? (r[ui] || '') : '';
+    if (!agg.has(k)) agg.set(k, [t, a, li >= 0 ? (r[li] || '') : '', uri.startsWith('spotify:track:') ? uri.slice(14) : '', null, null, null]);
+    n++;
+  }
+  return n;
+}
+async function importCsv(files) {
+  const agg = new Map(); let rows = 0;
+  for (const f of files) {
+    if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
+      if (!window.JSZip) throw new Error('Zip reader failed to load — check your connection, or pick the CSV files instead.');
+      const zip = await JSZip.loadAsync(f);
+      for (const e of Object.values(zip.files)) if (!e.dir && /\.csv$/i.test(e.name)) rows += csvTracks(await e.async('string'), agg);
+    } else rows += csvTracks(await f.text(), agg);
+  }
+  if (!agg.size) throw new Error("Couldn't find songs in that file — pick a playlist CSV (or zip) exported from exportify.app.");
+  useLibrary({ kind: 'csv', imported: today(), tracks: [...agg.values()] });
+  return agg.size;
+}
 
 // ---------- source: Spotify history file ----------
 async function importFiles(files) {
@@ -583,7 +632,7 @@ const goEndless = () => { mode = 'endless'; store.set('mode', mode); startRound(
 $('nextBtn').onclick = () => { if (mode === 'daily') { useLibrary(popularLibrary()); goEndless(); } else startRound(true); };
 $('mySongs').onclick = () => {
   if (library.kind !== 'popular') goEndless();
-  else if (SPOTIFY_CLIENT_ID) { $('srcMsg').textContent = 'Log in with Spotify, or upload your full listening history:'; refreshSetModal(); $('setModal').classList.remove('hidden'); }
+  else if (SPOTIFY_CLIENT_ID) { $('srcMsg').textContent = ''; refreshSetModal(); $('setModal').classList.remove('hidden'); }
   else $('setBtn').click();
 };
 $('mDaily').onclick = () => { mode = 'daily'; store.set('mode', mode); startRound(); };
@@ -623,8 +672,9 @@ function refreshSetModal() {
   $('srcPopular').classList.toggle('on', library.kind === 'popular');
   $('srcSpotify').classList.toggle('on', library.kind === 'spotify');
   $('srcFile').classList.toggle('on', library.kind === 'history');
+  $('srcCsv').classList.toggle('on', library.kind === 'csv');
   $('srcSpotify').disabled = !SPOTIFY_CLIENT_ID;
-  $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'Your top & saved songs · invited accounts only' : 'Not set up yet';
+  $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'Top & saved songs · only accounts the owner added (Spotify limit)' : 'Not set up yet';
   $('srcNow').textContent = `Now: ${srcName()} · ${pools.user.songs.length.toLocaleString()} songs`;
   $('histFilters').classList.toggle('hidden', library.kind !== 'history');
   if (library.kind === 'history') {
@@ -658,6 +708,14 @@ $('filePick').onchange = async e => {
     $('srcMsg').textContent = `Loaded ${n.toLocaleString()} streams.`; srcChanged = true;
     refreshSetModal();
   } catch (err) { $('srcMsg').style.color = 'var(--bad)'; $('srcMsg').textContent = err.message; }
+  e.target.value = '';
+};
+
+$('csvPick').onchange = async e => {
+  const files = [...e.target.files]; if (!files.length) return;
+  $('srcMsg').style.color = ''; $('srcMsg').textContent = 'Reading your playlists…';
+  try { const n = await importCsv(files); $('srcMsg').textContent = `Loaded ${n.toLocaleString()} songs.`; srcChanged = true; refreshSetModal(); }
+  catch (err) { $('srcMsg').style.color = 'var(--bad)'; $('srcMsg').textContent = err.message; }
   e.target.value = '';
 };
 
