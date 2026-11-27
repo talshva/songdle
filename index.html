@@ -85,6 +85,8 @@
   .setup label.btn{display:grid;place-items:center;margin-top:8px}
 
   .hdr-r{display:flex;gap:6px}
+  .app,.modal{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  input,select{-webkit-user-select:text;user-select:text}
   .field{margin:12px 0}
   .field label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
   .field select{width:100%;height:44px;border-radius:10px;border:1px solid var(--line);background:#1f1d28;color:var(--text);font:15px Inter;padding:0 10px}
@@ -152,11 +154,8 @@
         <button class="btn primary" id="nextBtn">Next song</button>
       </div>
       <div id="dailyNext" class="hidden">
-        <p class="note" style="text-align:center;margin:14px 0 0">New daily song tomorrow. Keep playing:</p>
-        <div class="actions">
-          <button class="btn" id="moreHits">🔥 More hits</button>
-          <button class="btn primary" id="mySongs">🟢 My Spotify songs</button>
-        </div>
+        <button class="btn" id="mySongs" style="width:100%;margin-top:10px">🟢 Play my own Spotify songs</button>
+        <p class="note" style="text-align:center;margin:8px 0 0">New daily song tomorrow · Next plays more popular hits</p>
       </div>
     </div>
   </div>
@@ -559,9 +558,8 @@ function render() {
   $('inputArea').classList.toggle('hidden', round.done);
   $('doneArea').classList.toggle('hidden', !round.done);
   $('revealBox').classList.toggle('hidden', !round.done);
-  $('nextBtn').classList.toggle('hidden', mode === 'daily');
   $('dailyNext').classList.toggle('hidden', mode !== 'daily');
-  $('mySongs').textContent = library.kind === 'popular' ? '🟢 My Spotify songs' : `🎧 ${srcName()}`;
+  $('mySongs').textContent = library.kind === 'popular' ? '🟢 Play my own Spotify songs' : `🎧 Play ${srcName()}`;
   if (round.done) {
     const s = round.song;
     $('rVerdict').textContent = round.won ? `Got it in ${STAGE_LABELS[g.length - 1]}` : 'Not this time';
@@ -654,9 +652,8 @@ function submit() {
 $('submitBtn').onclick = submit;
 $('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); advance({ type: 'skip' }); };
 $('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
-$('nextBtn').onclick = () => startRound(true);
 const goEndless = () => { mode = 'endless'; store.set('mode', mode); startRound(true); };
-$('moreHits').onclick = () => { useLibrary(popularLibrary()); goEndless(); };
+$('nextBtn').onclick = () => { if (mode === 'daily') { useLibrary(popularLibrary()); goEndless(); } else startRound(true); };
 $('mySongs').onclick = () => {
   if (library.kind !== 'popular') goEndless();
   else if (SPOTIFY_CLIENT_ID) { $('srcMsg').textContent = 'Log in with Spotify, or upload your full listening history:'; refreshSetModal(); $('setModal').classList.remove('hidden'); }
