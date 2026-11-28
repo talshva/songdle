@@ -50,7 +50,7 @@
   .guess{position:relative}
   .guess input{width:100%;height:50px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:16px Inter;padding:0 14px;outline:none}
   .guess input:focus{border-color:var(--accent)}
-  .sugg{position:absolute;left:0;right:0;bottom:56px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:290px;overflow:auto;display:none;z-index:5;box-shadow:0 -10px 30px #0008}
+  .sugg{position:absolute;left:0;right:0;bottom:56px;background:var(--panel);border:1px solid var(--line);border-radius:12px;max-height:min(46vh,380px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;display:none;z-index:5;box-shadow:0 -10px 30px #0008}
   .sugg.show{display:block}
   .sugg div{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--line);font-size:14px}
   .sugg div:last-child{border-bottom:0}
@@ -98,6 +98,12 @@
   .src small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
   .src .ico{font-size:20px;width:26px;text-align:center;flex:none}
   .src button:disabled{opacity:.45;cursor:default}
+  .steps{display:flex;flex-direction:column;gap:10px;margin:14px 0 6px}
+  .btn.step{height:auto;min-height:56px;display:flex;align-items:center;gap:12px;padding:12px 14px;text-align:left;font-weight:500;text-decoration:none;line-height:1.35}
+  .btn.step>b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#ffffff22;font-weight:700}
+  a.btn.step{color:var(--text)}
+  .more{margin-top:10px} .more summary{color:var(--dim);font-size:14px;cursor:pointer;padding:6px 0}
+  .src .on{border-color:var(--accent)}
   h3{font:600 13px Inter;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 4px}
 </style>
 </head>
@@ -169,18 +175,24 @@
 </div></div>
 
 <div class="modal hidden" id="setModal"><div class="card">
-  <h2>Endless mode songs</h2>
-  <p class="note">Daily is always a popular hit — the same song for everyone. Pick what Endless plays:</p>
-  <p class="note" id="srcNow"></p>
-  <div class="src">
-    <button id="srcPopular"><span class="ico">🔥</span><span>Popular hits<small>Well-known Hebrew &amp; English songs · no login</small></span></button>
-    <button id="srcSpotify"><span class="ico">🟢</span><span>Log in with Spotify<small id="spNote">Your top &amp; saved songs</small></span></button>
-    <label id="srcCsv"><span class="ico">📋</span><span>Import my playlists — any account<small>1. Open <a href="https://exportify.app" target="_blank" rel="noopener" style="color:var(--ok);font-weight:600">exportify.app</a>, log in, export Liked Songs or playlists<br>2. Tap here and pick the CSV / zip</small></span>
+  <h2>Load my songs</h2>
+  <p class="note">Works with any Spotify account. Daily stays a popular hit for everyone; your songs play in Endless.</p>
+  <div class="steps">
+    <a class="btn step" href="https://exportify.app" target="_blank" rel="noopener"><b>1</b><span>Open Exportify, log in with Spotify, tap <b>Export</b> on Liked Songs (or any playlist)</span></a>
+    <label class="btn primary step" id="srcCsv"><b>2</b><span>Pick the downloaded file</span>
       <input type="file" id="csvPick" accept=".csv,.zip,text/csv,application/zip" multiple hidden></label>
-    <label id="srcFile"><span class="ico">📦</span><span>Upload Spotify history<small>Full listening history zip from Spotify's privacy page</small></span>
-      <input type="file" id="filePick" accept=".zip,.json,application/zip,application/json" multiple hidden></label>
   </div>
   <p class="note" id="srcMsg"></p>
+  <p class="note" id="srcNow"></p>
+  <details class="more">
+    <summary>Other options</summary>
+    <div class="src">
+      <button id="srcPopular"><span class="ico">🔥</span><span>Popular hits<small>Well-known Hebrew &amp; English songs</small></span></button>
+      <button id="srcSpotify"><span class="ico">🟢</span><span>Log in with Spotify<small id="spNote"></small></span></button>
+      <label id="srcFile"><span class="ico">📦</span><span>Upload Spotify history<small>Full listening history zip from Spotify's privacy page</small></span>
+        <input type="file" id="filePick" accept=".zip,.json,application/zip,application/json" multiple hidden></label>
+    </div>
+  </details>
   <div id="histFilters" class="hidden">
     <h3>Which of your songs</h3>
     <div class="field"><label>Played at least</label>
@@ -189,7 +201,7 @@
       <select id="sOld"><option value="0">— any song (no age filter)</option><option value="90">3 months</option><option value="180">6 months</option><option value="365">1 year</option><option value="730">2 years</option><option value="1095">3 years</option><option value="1825">5 years</option></select></div>
     <p class="note" id="sCount"></p>
   </div>
-  <div class="actions"><button class="btn primary" id="sSave">Done</button></div>
+  <div class="actions"><button class="btn" id="sSave">Close</button></div>
 </div></div>
 <div class="modal hidden" id="langModal"><div class="card">
   <h2>What do you want to guess?</h2>
@@ -639,12 +651,12 @@ function localSearch(q) {
     out.push([(c.nt.startsWith(nq) ? 0 : c.nt.includes(nq) ? 1 : c.n.startsWith(nq) ? 2 : 3) * 1000 + c.t.length, c]);
     if (out.length > 400) break;
   }
-  return out.sort((a, b) => a[0] - b[0]).slice(0, 8).map(x => x[1]);
+  return out.sort((a, b) => a[0] - b[0]).slice(0, 25).map(x => x[1]);
 }
 function merge(local, remote) {
   const seen = new Set(), out = [];
   for (const c of [...local, ...remote]) if (!seen.has(c.k)) { seen.add(c.k); out.push(c); }
-  return out.slice(0, 8);
+  return out.slice(0, 40);
 }
 function remoteSearch(q) {
   clearTimeout(remoteTimer);
@@ -653,7 +665,7 @@ function remoteSearch(q) {
     const country = HEB.test(q) || lang === 'he' ? 'il' : 'us', key = country + '|' + nq;
     let res = remoteCache.get(key);
     if (!res) {
-      try { const d = await itunes(q, country, 12); res = (d.results || []).map(it => catEntry(it.trackName, it.artistName)); }
+      try { const d = await itunes(q, country, 25); res = (d.results || []).map(it => catEntry(it.trackName, it.artistName)); }
       catch { return; }
       remoteCache.set(key, res);
     }
@@ -681,8 +693,13 @@ $('inp').addEventListener('keydown', e => {
   } else if (e.key === 'Enter') { e.preventDefault(); if (selected) submit(); else if (results.length) pick(results[Math.max(hi, 0)]); }
   else if (e.key === 'Escape') hideSugg();
 });
-$('sugg').addEventListener('pointerdown', e => { const d = e.target.closest('[data-i]'); if (!d) return; e.preventDefault(); pick(results[+d.dataset.i]); });
-$('inp').addEventListener('blur', () => setTimeout(hideSugg, 150));
+// pick on tap (click), not on touch-down, so the list can be scrolled
+let inSugg = false;
+$('sugg').addEventListener('pointerdown', () => { inSugg = true; });
+$('sugg').addEventListener('mousedown', e => e.preventDefault()); // desktop: keep focus in the box
+$('sugg').addEventListener('click', e => { inSugg = false; const d = e.target.closest('[data-i]'); if (d) pick(results[+d.dataset.i]); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#sugg') && e.target !== $('inp')) { inSugg = false; hideSugg(); } });
+$('inp').addEventListener('blur', () => setTimeout(() => { if (!inSugg) hideSugg(); }, 200));
 
 function isRight(sel, s) {
   if (sel.k === songKey(s.title, s.artist)) return true;
@@ -745,10 +762,9 @@ function refreshSetModal() {
   $('srcPopular').classList.toggle('on', library.kind === 'popular');
   $('srcSpotify').classList.toggle('on', library.kind === 'spotify');
   $('srcFile').classList.toggle('on', library.kind === 'history');
-  $('srcCsv').classList.toggle('on', library.kind === 'csv');
   $('srcSpotify').disabled = !SPOTIFY_CLIENT_ID;
-  $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'Top & saved songs · only accounts the owner added (Spotify limit)' : 'Not set up yet';
-  $('srcNow').textContent = `Now: ${srcName()} · ${pools.user.songs.length.toLocaleString()} songs`;
+  $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'Only accounts the owner added (Spotify limit)' : 'Not set up yet';
+  $('srcNow').textContent = library.kind === 'popular' ? '' : `Endless now plays: ${srcName()} · ${pools.user.songs.length.toLocaleString()} songs`;
   $('histFilters').classList.toggle('hidden', library.kind !== 'history');
   if (library.kind === 'history') {
     $('sMin').value = settings.min; $('sOld').value = settings.old;
@@ -787,7 +803,7 @@ $('filePick').onchange = async e => {
 $('csvPick').onchange = async e => {
   const files = [...e.target.files]; if (!files.length) return;
   $('srcMsg').style.color = ''; $('srcMsg').textContent = 'Reading your playlists…';
-  try { const n = await importCsv(files); $('srcMsg').textContent = `Loaded ${n.toLocaleString()} songs.`; srcChanged = true; refreshSetModal(); }
+  try { const n = await importCsv(files); toast(`Loaded ${n.toLocaleString()} songs`); srcChanged = true; $('sSave').click(); }
   catch (err) { $('srcMsg').style.color = 'var(--bad)'; $('srcMsg').textContent = err.message; }
   e.target.value = '';
 };
