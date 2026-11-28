@@ -5,6 +5,8 @@ import json, os, sys
 d = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, d)
 from popular import POPULAR
+from facts import FACTS
+POPULAR = [[t, a, FACTS.get(f'{t}|{a}', '')] for t, a in POPULAR]
 t = open(os.path.join(d, "template.html"), encoding="utf-8").read()
 cid = sys.argv[1] if len(sys.argv) > 1 else ""
 if not cid:  # keep the id already in index.html when rebuilding

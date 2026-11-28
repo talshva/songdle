@@ -33,7 +33,13 @@
   .src .on{border-color:var(--accent)}
   .ownbar{margin-top:14px;width:100%;min-height:48px;border-radius:999px;border:1px solid #1db95466;background:#1db9541a;color:var(--text);font:600 14px Inter;cursor:pointer;padding:10px 16px}
   .ownbar:active{background:#1db95433}
-  .sugg .lyricrow{background:#ff5c8a14} .sugg .lyricrow.hi{background:#ff5c8a2e}
+  .lyrbox{position:relative;margin-top:8px}
+  .lyrbox input{width:100%;height:42px;border-radius:12px;border:1px dashed var(--line);background:transparent;color:var(--dim);font:14px Inter;padding:0 52px;outline:none;text-align:start}
+  .lyrbox input::placeholder{color:#6f6b7d}
+  .lyrbox input:focus{border-style:solid;border-color:var(--accent);background:var(--panel);color:var(--text)}
+  .lyrbox button{position:absolute;inset-inline-end:4px;top:4px;height:34px;width:42px;border:0;border-radius:9px;background:var(--accent);color:#fff;font-size:16px;cursor:pointer}
+  .lyrbox button:disabled{opacity:.2;cursor:default}
+  .reveal .fun{margin-top:10px;font-size:14px;line-height:1.45;color:var(--text);border-inline-start:3px solid var(--accent2);padding-inline-start:10px}
   h3{font:600 13px Inter;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 4px}
 </style>
 </head>
@@ -64,6 +70,7 @@
           <div class="song" id="rTitle" dir="auto"></div>
           <div class="art" id="rArtist" dir="auto"></div>
           <div class="facts" id="rFacts"></div>
+          <div class="fun hidden" id="rFun" dir="auto"></div>
           <a id="rLink" href="#" target="_blank" rel="noopener">Open in Spotify ↗</a>
         </div>
       </div>
@@ -77,7 +84,11 @@
     <div id="inputArea">
       <div class="guess">
         <div class="sugg" id="sugg"></div>
-        <input id="inp" dir="auto" placeholder="Song name — or a line from the lyrics (4+ words)" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="inp" dir="auto" placeholder="Know it? Search for the song…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="lyrbox">
+        <input id="lyr" dir="auto" placeholder="Don't remember? Try using lyrics instead." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <button id="lyrBtn" aria-label="Guess this lyric line" disabled>🎤</button>
       </div>
       <div class="actions">
         <button class="btn" id="skipBtn">Skip</button>
@@ -190,7 +201,8 @@ const catEntry = (t, a) => ({ t, a, k: songKey(t, a), n: norm(t + ' ' + a), nt: 
 // ---------- library ----------
 // library = { kind: 'popular'|'spotify'|'history', name?, imported?, tracks: [[title, artist, album, spotifyId, plays, firstDay, lastDay], ...] }
 let library = null, settings = store.get('settings', { min: 2, old: 365 });
-const popularLibrary = () => ({ kind: 'popular', tracks: POPULAR.map(([t, a]) => [t, a, '', '', null, null, null]) });
+const POPULAR_FACTS = new Map(POPULAR.map(([t, a, f]) => [songKey(t, a), f]));
+const popularLibrary = () => ({ kind: 'popular', tracks: POPULAR.map(([t, a, f]) => [t, a, '', '', null, null, null, f]) });
 function makePool(lib) {
   const cutoff = Math.floor(Date.now() / DAY) - settings.old;
   const keep = lib.kind !== 'history' ? () => true
@@ -198,7 +210,7 @@ function makePool(lib) {
   return {
     songs: lib.tracks.filter(keep).map(e => ({
       id: hash(songKey(e[0], e[1])).toString(36), title: e[0], artist: e[1], album: e[2], tid: e[3],
-      plays: e[4], first: e[5], last: e[6], lang: HEB.test(e[0] + e[1] + e[2]) ? 'he' : 'en' })),
+      plays: e[4], first: e[5], last: e[6], fact: e[7] || POPULAR_FACTS.get(songKey(e[0], e[1])) || '', lang: HEB.test(e[0] + e[1] + e[2]) ? 'he' : 'en' })),
     catalog: lib.tracks.map(e => catEntry(e[0], e[1])) };
 }
 const pools = { popular: makePool(popularLibrary()), user: null };
@@ -416,18 +428,18 @@ function getLyrics(song) {
   }
   return lyricsCache.get(song.id);
 }
-const lyricReady = () => !selected && wordsOf($('inp').value).length >= MIN_LYRIC_WORDS;
+const lyricReady = () => wordsOf($('lyr').value).length >= MIN_LYRIC_WORDS;
 async function submitLyric() {
   if (!round || round.done || !lyricReady()) return;
-  const typed = $('inp').value.trim(), song = round.song;
-  stopAudio(); hideSugg(); $('submitBtn').disabled = true;
+  const typed = $('lyr').value.trim(), song = round.song;
+  stopAudio(); hideSugg(); $('lyrBtn').disabled = true;
   const lyr = await getLyrics(song);
   if (round.song !== song || round.done) return;
-  if (!lyr) { toast("No lyrics found for this song — guess the title instead"); $('submitBtn').disabled = !lyricReady(); return; }
+  if (!lyr) { toast(lang === 'he' ? 'לא מצאנו מילים לשיר הזה — נסו לנחש את השם' : 'No lyrics found for this song — guess the title instead'); $('lyrBtn').disabled = !lyricReady(); return; }
   const right = (' ' + wordsOf(lyr).join(' ') + ' ').includes(' ' + wordsOf(typed).join(' ') + ' ');
   advance({ type: right ? 'right' : 'wrong', text: `🎤 “${typed}”` });
-  if (!right) toast('Not in the lyrics');
-  $('inp').value = ''; selected = null; $('submitBtn').disabled = true; $('inp').blur();
+  if (!right) toast(lang === 'he' ? 'זה לא בשיר' : 'Not in the lyrics');
+  $('lyr').value = ''; $('lyrBtn').disabled = true; $('lyr').blur();
 }
 
 // ---------- audio ----------
@@ -532,6 +544,7 @@ async function startRound(forceNew) {
   $('mEndless').classList.toggle('on', mode === 'endless');
   [...$('langs').children].forEach(b => b.classList.toggle('on', b.dataset.l === lang));
   $('inp').value = ''; selected = null; hideSugg(); $('submitBtn').disabled = true;
+  $('lyr').value = ''; $('lyrBtn').disabled = true; setPlaceholders();
   if (!active().songs.length) { round = null; showLoading('No songs match your settings — change them in ⚙︎'); return; }
 
   const saved = store.get(saveKey(), null);
@@ -604,10 +617,51 @@ function render() {
     if (s.last) facts.push(`last ${fmtDay(s.last)}`);
     $('rFacts').textContent = facts.join(' · ');
     $('rLink').href = s.tid ? `https://open.spotify.com/track/${s.tid}` : 'https://open.spotify.com/search/' + encodeURIComponent(s.artist + ' ' + clean(s.title));
+    showFun(s, round.won);
     const img = $('rArt'); img.style.display = 'none';
     img.onload = () => img.style.display = ''; img.onerror = () => img.style.display = 'none';
     if (s.art) img.src = s.art; else img.removeAttribute('src');
   }
+}
+
+// ---------- after a correct guess: a short, cheeky blurb ----------
+const QUIPS = {
+  en: ['Nailed it. Your ears deserve a raise.', "Correct. You're insufferable at parties, aren't you?", 'Show-off. Fine, you got it.'],
+  he: ['בול. האוזניים שלך מגיעות להעלאה.', 'נכון. במסיבות בטח אי אפשר לעמוד בפניך.', 'יאללה, מתנשא. צדקת.'] };
+const TRIVIA = { en: 'Nailed it. Now some trivia you didn\'t ask for: ', he: 'בול. ועכשיו טריוויה שלא ביקשת: ' };
+const funCache = new Map();
+function firstSentences(t, n) {
+  const parts = t.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+(\s|$)/g) || [t];
+  let out = parts.slice(0, n).join('').trim();
+  return out.length > 260 ? out.slice(0, 257).replace(/\s+\S*$/, '') + '…' : out;
+}
+async function wikiFact(song) {
+  const he = song.lang === 'he', host = he ? 'he' : 'en', t = clean(song.title);
+  const artistWord = norm(song.artist).split(' ').sort((a, b) => b.length - a.length)[0] || '';
+  for (const title of he ? [`${t} (שיר)`, t] : [`${t} (song)`, `${t} (${song.artist} song)`]) {
+    try {
+      const r = await fetch(`https://${host}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`);
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (d.type === 'disambiguation' || !d.extract || (artistWord && !norm(d.extract).includes(artistWord))) continue;
+      return firstSentences(d.extract, 2);
+    } catch {}
+  }
+  return '';
+}
+async function showFun(song, won) {
+  const el = $('rFun');
+  if (!won) { el.classList.add('hidden'); return; }
+  const l = song.lang === 'he' ? 'he' : 'en';
+  let text = song.fact;
+  if (!text) {
+    if (!funCache.has(song.id)) funCache.set(song.id, wikiFact(song));
+    el.textContent = '…'; el.classList.remove('hidden');
+    const w = await funCache.get(song.id);
+    if (round.song !== song) return;
+    text = w ? TRIVIA[l] + w : QUIPS[l][hash(song.id) % QUIPS[l].length];
+  }
+  el.textContent = text; el.classList.remove('hidden');
 }
 
 // ---------- autocomplete: your songs first, then all of iTunes ----------
@@ -646,16 +700,15 @@ function remoteSearch(q) {
 }
 function showSugg() {
   const box = $('sugg'), typed = $('inp').value.trim();
-  const lyricRow = lyricReady() ? `<div dir="auto" data-lyric="1" class="lyricrow ${hi < 0 ? 'hi' : ''}">🎤 <b>Guess as a lyric line</b><small>Wins if it's an exact line from the song</small></div>` : '';
-  box.innerHTML = lyricRow + (results.length
+  box.innerHTML = results.length
     ? results.map((c, i) => `<div dir="auto" data-i="${i}" class="${i === hi ? 'hi' : ''}"><b>${esc(c.t)}</b><small>${esc(c.a)}</small></div>`).join('')
-    : (lyricRow ? '' : '<div style="color:var(--dim);cursor:default">Searching…</div>'));
+    : `<div style="color:var(--dim);cursor:default">${lang === 'he' ? 'מחפש…' : 'Searching…'}</div>`;
   box.classList.toggle('show', !!typed);
 }
 function hideSugg() { $('sugg').classList.remove('show'); hi = -1; }
 function pick(c) { selected = c; $('inp').value = `${c.t} — ${c.a}`; hideSugg(); $('submitBtn').disabled = false; }
 $('inp').addEventListener('input', () => {
-  selected = null; hi = -1; $('submitBtn').disabled = !lyricReady();
+  selected = null; hi = -1; $('submitBtn').disabled = true;
   const q = $('inp').value; results = localSearch(q); showSugg(); remoteSearch(q);
 });
 $('inp').addEventListener('keydown', e => {
@@ -665,7 +718,6 @@ $('inp').addEventListener('keydown', e => {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     if (selected) submit();
-    else if (lyricReady() && hi < 0) submitLyric();
     else if (results.length) pick(results[Math.max(hi, 0)]);
   }
   else if (e.key === 'Escape') hideSugg();
@@ -676,7 +728,6 @@ $('sugg').addEventListener('pointerdown', () => { inSugg = true; });
 $('sugg').addEventListener('mousedown', e => e.preventDefault()); // desktop: keep focus in the box
 $('sugg').addEventListener('click', e => {
   inSugg = false;
-  if (e.target.closest('[data-lyric]')) { submitLyric(); return; }
   const d = e.target.closest('[data-i]'); if (d) pick(results[+d.dataset.i]);
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#sugg') && e.target !== $('inp')) { inSugg = false; hideSugg(); } });
@@ -696,7 +747,17 @@ function submit() {
 }
 
 // ---------- controls ----------
-$('submitBtn').onclick = () => selected ? submit() : submitLyric();
+$('submitBtn').onclick = submit;
+$('lyr').addEventListener('input', () => { $('lyrBtn').disabled = !lyricReady(); });
+$('lyr').addEventListener('focus', hideSugg);
+$('lyr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitLyric(); } });
+$('lyrBtn').onclick = submitLyric;
+function setPlaceholders() {
+  const he = lang === 'he';
+  $('inp').placeholder = he ? 'יודעים? חפשו את השיר…' : 'Know it? Search for the song…';
+  $('lyr').placeholder = he ? 'לא זוכרים? נסו עם מילים מהשיר' : "Don't remember? Try using lyrics instead.";
+  $('inp').dir = $('lyr').dir = he ? 'rtl' : 'auto';
+}
 $('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); advance({ type: 'skip' }); };
 $('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
 const goEndless = () => { mode = 'endless'; store.set('mode', mode); startRound(true); };
