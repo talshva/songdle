@@ -31,6 +31,8 @@
   a.btn.step{color:var(--text)}
   .more{margin-top:10px} .more summary{color:var(--dim);font-size:14px;cursor:pointer;padding:6px 0}
   .src .on{border-color:var(--accent)}
+  .ownbar{margin-top:14px;width:100%;min-height:48px;border-radius:999px;border:1px solid #1db95466;background:#1db9541a;color:var(--text);font:600 14px Inter;cursor:pointer;padding:10px 16px}
+  .ownbar:active{background:#1db95433}
   h3{font:600 13px Inter;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 4px}
 </style>
 </head>
@@ -87,10 +89,10 @@
         <button class="btn primary" id="nextBtn">Next song</button>
       </div>
       <div id="dailyNext" class="hidden">
-        <button class="btn" id="mySongs" style="width:100%;margin-top:10px">🟢 Play my own Spotify songs</button>
         <p class="note" style="text-align:center;margin:8px 0 0">New daily song tomorrow · Next plays more popular hits</p>
       </div>
     </div>
+    <button class="ownbar" id="ownBar"></button>
   </div>
 </div>
 
@@ -511,6 +513,7 @@ function showLoading(msg) {
   $('rows').innerHTML = ''; ['inputArea', 'doneArea', 'revealBox'].forEach(id => $(id).classList.add('hidden'));
   $('playBtn').disabled = true;
   $('subL').textContent = mode === 'daily' ? 'Daily · Popular hits' : `Endless · ${srcName()}`;
+  updateOwnBar();
 }
 function save() { const { song, ...rest } = round; store.set(saveKey(), rest); }
 
@@ -547,7 +550,7 @@ function render() {
   $('doneArea').classList.toggle('hidden', !round.done);
   $('revealBox').classList.toggle('hidden', !round.done);
   $('dailyNext').classList.toggle('hidden', mode !== 'daily');
-  $('mySongs').textContent = library.kind === 'popular' ? '🟢 Play my own Spotify songs' : `🎧 Play ${srcName()}`;
+  updateOwnBar();
   if (round.done) {
     const s = round.song;
     $('rVerdict').textContent = round.won ? `Got it in ${STAGE_LABELS[g.length - 1]}` : 'Not this time';
@@ -647,10 +650,16 @@ $('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); ad
 $('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
 const goEndless = () => { mode = 'endless'; store.set('mode', mode); startRound(true); };
 $('nextBtn').onclick = () => { if (mode === 'daily') { useLibrary(popularLibrary()); goEndless(); } else startRound(true); };
-$('mySongs').onclick = () => {
-  if (library.kind !== 'popular') goEndless();
-  else if (SPOTIFY_CLIENT_ID) { $('srcMsg').textContent = ''; refreshSetModal(); $('setModal').classList.remove('hidden'); }
-  else $('setBtn').click();
+// bottom bar: always offers your own Spotify songs (or a way back to popular hits)
+function updateOwnBar() {
+  const own = library.kind !== 'popular';
+  $('ownBar').textContent = !own ? '🟢 Play songs from your Spotify playlists →'
+    : mode === 'daily' ? `🎧 Play ${srcName()} →` : '🔥 Back to popular hits';
+}
+$('ownBar').onclick = () => {
+  if (library.kind === 'popular') { $('srcMsg').textContent = ''; refreshSetModal(); $('setModal').classList.remove('hidden'); }
+  else if (mode === 'daily') goEndless();
+  else { useLibrary(popularLibrary()); startRound(true); }
 };
 $('mDaily').onclick = () => { mode = 'daily'; store.set('mode', mode); startRound(); };
 $('mEndless').onclick = () => { mode = 'endless'; store.set('mode', mode); startRound(); };
