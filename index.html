@@ -106,6 +106,7 @@
   .src .on{border-color:var(--accent)}
   .ownbar{margin-top:14px;width:100%;min-height:48px;border-radius:999px;border:1px solid #1db95466;background:#1db9541a;color:var(--text);font:600 14px Inter;cursor:pointer;padding:10px 16px}
   .ownbar:active{background:#1db95433}
+  .sugg .lyricrow{background:#ff5c8a14} .sugg .lyricrow.hi{background:#ff5c8a2e}
   h3{font:600 13px Inter;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 4px}
 </style>
 </head>
@@ -149,7 +150,7 @@
     <div id="inputArea">
       <div class="guess">
         <div class="sugg" id="sugg"></div>
-        <input id="inp" dir="auto" placeholder="Know it? Search for the song…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="inp" dir="auto" placeholder="Song name — or a line from the lyrics (4+ words)" autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>
       <div class="actions">
         <button class="btn" id="skipBtn">Skip</button>
@@ -462,6 +463,46 @@ async function findPreview(song) {
   lookups[song.id] = 0; store.set('itunes', lookups); return false;
 }
 
+// ---------- lyrics (LRCLIB) — only used to check a typed line, never shown ----------
+const lyricsCache = new Map();
+const wordsOf = t => norm(t).split(' ').filter(Boolean);
+const MIN_LYRIC_WORDS = 4;
+function getLyrics(song) {
+  if (!lyricsCache.has(song.id)) {
+    const t = clean(song.title), a = song.artist;
+    const text = d => (d && !d.instrumental && (d.plainLyrics || (d.syncedLyrics || '').replace(/\[[^\]]*\]/g, ' '))) || '';
+    const api = async (path, params) => {
+      const r = await fetch(`https://lrclib.net/api/${path}?` + new URLSearchParams(params));
+      return r.ok ? r.json() : null;
+    };
+    const p = (async () => {
+      try { const l = text(await api('get', { track_name: t, artist_name: a })); if (l) return l; } catch {}
+      for (const params of [{ track_name: t, artist_name: a }, { q: `${t} ${a}` }]) {
+        try {
+          for (const d of (await api('search', params)) || [])
+            if (dice(clean(d.trackName), t) >= 0.8 && dice(d.artistName, a) >= 0.5) { const l = text(d); if (l) return l; }
+        } catch {}
+      }
+      return '';
+    })();
+    lyricsCache.set(song.id, p);
+  }
+  return lyricsCache.get(song.id);
+}
+const lyricReady = () => !selected && wordsOf($('inp').value).length >= MIN_LYRIC_WORDS;
+async function submitLyric() {
+  if (!round || round.done || !lyricReady()) return;
+  const typed = $('inp').value.trim(), song = round.song;
+  stopAudio(); hideSugg(); $('submitBtn').disabled = true;
+  const lyr = await getLyrics(song);
+  if (round.song !== song || round.done) return;
+  if (!lyr) { toast("No lyrics found for this song — guess the title instead"); $('submitBtn').disabled = !lyricReady(); return; }
+  const right = (' ' + wordsOf(lyr).join(' ') + ' ').includes(' ' + wordsOf(typed).join(' ') + ' ');
+  advance({ type: right ? 'right' : 'wrong', text: `🎤 “${typed}”` });
+  if (!right) toast('Not in the lyrics');
+  $('inp').value = ''; selected = null; $('submitBtn').disabled = true; $('inp').blur();
+}
+
 // ---------- audio ----------
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} // iOS: play even with the silent switch on
 let ctx = null, cur = null, raf = 0;
@@ -579,7 +620,7 @@ async function startRound(forceNew) {
   if (!song) { showLoading('No previews found for these songs — try another language or source.'); return; }
   if (mode === 'endless' && !base) store.set('recent', [...store.get('recent', []), song.id].slice(-800));
   round = base ? { ...base, song } : { date: today(), id: song.id, stage: 0, guesses: [], done: false, won: false, song };
-  save(); getBuffer(song); render();
+  save(); getBuffer(song); getLyrics(song); render();
 }
 function showLoading(msg) {
   $('loading').textContent = msg; $('loading').classList.remove('hidden');
@@ -678,29 +719,39 @@ function remoteSearch(q) {
 }
 function showSugg() {
   const box = $('sugg'), typed = $('inp').value.trim();
-  box.innerHTML = results.length
+  const lyricRow = lyricReady() ? `<div dir="auto" data-lyric="1" class="lyricrow ${hi < 0 ? 'hi' : ''}">🎤 <b>Guess as a lyric line</b><small>Wins if it's an exact line from the song</small></div>` : '';
+  box.innerHTML = lyricRow + (results.length
     ? results.map((c, i) => `<div dir="auto" data-i="${i}" class="${i === hi ? 'hi' : ''}"><b>${esc(c.t)}</b><small>${esc(c.a)}</small></div>`).join('')
-    : '<div style="color:var(--dim);cursor:default">Searching…</div>';
+    : (lyricRow ? '' : '<div style="color:var(--dim);cursor:default">Searching…</div>'));
   box.classList.toggle('show', !!typed);
 }
 function hideSugg() { $('sugg').classList.remove('show'); hi = -1; }
 function pick(c) { selected = c; $('inp').value = `${c.t} — ${c.a}`; hideSugg(); $('submitBtn').disabled = false; }
 $('inp').addEventListener('input', () => {
-  selected = null; $('submitBtn').disabled = true; hi = -1;
+  selected = null; hi = -1; $('submitBtn').disabled = !lyricReady();
   const q = $('inp').value; results = localSearch(q); showSugg(); remoteSearch(q);
 });
 $('inp').addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     if (!results.length) return; e.preventDefault();
     hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length; showSugg();
-  } else if (e.key === 'Enter') { e.preventDefault(); if (selected) submit(); else if (results.length) pick(results[Math.max(hi, 0)]); }
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (selected) submit();
+    else if (lyricReady() && hi < 0) submitLyric();
+    else if (results.length) pick(results[Math.max(hi, 0)]);
+  }
   else if (e.key === 'Escape') hideSugg();
 });
 // pick on tap (click), not on touch-down, so the list can be scrolled
 let inSugg = false;
 $('sugg').addEventListener('pointerdown', () => { inSugg = true; });
 $('sugg').addEventListener('mousedown', e => e.preventDefault()); // desktop: keep focus in the box
-$('sugg').addEventListener('click', e => { inSugg = false; const d = e.target.closest('[data-i]'); if (d) pick(results[+d.dataset.i]); });
+$('sugg').addEventListener('click', e => {
+  inSugg = false;
+  if (e.target.closest('[data-lyric]')) { submitLyric(); return; }
+  const d = e.target.closest('[data-i]'); if (d) pick(results[+d.dataset.i]);
+});
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#sugg') && e.target !== $('inp')) { inSugg = false; hideSugg(); } });
 $('inp').addEventListener('blur', () => setTimeout(() => { if (!inSugg) hideSugg(); }, 200));
 
@@ -718,7 +769,7 @@ function submit() {
 }
 
 // ---------- controls ----------
-$('submitBtn').onclick = submit;
+$('submitBtn').onclick = () => selected ? submit() : submitLyric();
 $('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); advance({ type: 'skip' }); };
 $('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
 const goEndless = () => { mode = 'endless'; store.set('mode', mode); startRound(true); };

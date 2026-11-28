@@ -8,6 +8,7 @@ Guess the song from 0.5s → 1s → 3s → 10s clips. Live at https://talshva.gi
 - **Upload Spotify history** — your Extended streaming history zip; filter by play count and how long since you last played it. Read in the browser only.
 
 Clips: iTunes Search API 30s previews (looked up one song at a time). Autocomplete: your songs + live iTunes search.
+Lyric guesses (4+ words, exact line) are checked against LRCLIB (lrclib.net); lyrics are never shown.
 
 ## Editing
 Edit `src/` then run `python3 src/build.py [SPOTIFY_CLIENT_ID]` to regenerate `index.html`.
