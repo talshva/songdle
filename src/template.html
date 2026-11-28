@@ -1,17 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0e0d13">
-<title>Songdle</title>
+<title>חמשיר</title>
+<meta name="apple-mobile-web-app-title" content="חמשיר">
+<meta name="description" content="חמשיר — מנחשים שירים מחצי שנייה">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <style>%%CSS%%
   .hdr-r{display:flex;gap:6px}
+  h1.brand{display:flex;align-items:center;gap:6px;font-size:28px}
+  .intro{text-align:center} .introLogo{display:flex;flex-direction:column;align-items:center;gap:4px;margin-bottom:6px}
+  .introLogo h2{margin:0;font-size:30px}
+  .introList{list-style:none;padding:0;margin:14px 0 18px;text-align:start;display:flex;flex-direction:column;gap:10px;font-size:16px}
+  .introList li{background:#1f1d28;border-radius:12px;padding:10px 12px}
   .app,.modal{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   input,select{-webkit-user-select:text;user-select:text}
   .field{margin:12px 0}
@@ -20,13 +30,13 @@
   .note{font-size:12px;color:var(--dim)}
   .loading{color:var(--dim);text-align:center;padding:30px 0;font-size:14px}
   .src{display:flex;flex-direction:column;gap:8px;margin:6px 0 4px}
-  .src label,.src button{display:flex;align-items:center;gap:12px;text-align:left;border:1px solid var(--line);background:#1f1d28;color:var(--text);border-radius:12px;padding:12px 14px;font:15px Inter;cursor:pointer;width:100%}
+  .src label,.src button{display:flex;align-items:center;gap:12px;text-align:start;border:1px solid var(--line);background:#1f1d28;color:var(--text);border-radius:12px;padding:12px 14px;font:15px Inter;cursor:pointer;width:100%}
   .src .on{border-color:var(--accent)}
   .src small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
   .src .ico{font-size:20px;width:26px;text-align:center;flex:none}
   .src button:disabled{opacity:.45;cursor:default}
   .steps{display:flex;flex-direction:column;gap:10px;margin:14px 0 6px}
-  .btn.step{height:auto;min-height:56px;display:flex;align-items:center;gap:12px;padding:12px 14px;text-align:left;font-weight:500;text-decoration:none;line-height:1.35}
+  .btn.step{height:auto;min-height:56px;display:flex;align-items:center;gap:12px;padding:12px 14px;text-align:start;font-weight:500;text-decoration:none;line-height:1.35}
   .btn.step>b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#ffffff22;font-weight:700}
   a.btn.step{color:var(--text)}
   .more{margin-top:10px} .more summary{color:var(--dim);font-size:14px;cursor:pointer;padding:6px 0}
@@ -40,23 +50,23 @@
   .lyrbox button{position:absolute;inset-inline-end:4px;top:4px;height:34px;width:42px;border:0;border-radius:9px;background:var(--accent);color:#fff;font-size:16px;cursor:pointer}
   .lyrbox button:disabled{opacity:.2;cursor:default}
   .reveal .fun{margin-top:10px;font-size:14px;line-height:1.45;color:var(--text);border-inline-start:3px solid var(--accent2);padding-inline-start:10px}
-  h3{font:600 13px Inter;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 4px}
+  h3{font:600 13px Rubik;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 4px}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1>Song<span>dle</span></h1>
-    <div class="modes"><button id="mDaily" class="on">Daily</button><button id="mEndless">Endless</button></div>
+    <h1 class="brand">%%LOGO_HEADER%%<span class="word">חמשיר</span></h1>
+    <div class="modes"><button id="mDaily" class="on">יומי</button><button id="mEndless">אינסופי</button></div>
     <div class="hdr-r">
-      <button class="iconbtn" id="statsBtn" aria-label="Stats">▥</button>
-      <button class="iconbtn" id="setBtn" aria-label="Song source and settings">⚙︎</button>
+      <button class="iconbtn" id="statsBtn" aria-label="סטטיסטיקה">▥</button>
+      <button class="iconbtn" id="setBtn" aria-label="השירים שלי והגדרות">⚙︎</button>
     </div>
   </header>
 
   <div id="game" style="display:flex;flex-direction:column;flex:1">
     <div class="sub"><span id="subL"></span>
-      <div class="modes langs" id="langs"><button data-l="all">All</button><button data-l="en">English</button><button data-l="he">עברית</button></div>
+      <div class="modes langs" id="langs"><button data-l="all">הכל</button><button data-l="en">אנגלית</button><button data-l="he">עברית</button></div>
     </div>
     <div class="rows" id="rows"></div>
     <div class="loading hidden" id="loading"></div>
@@ -71,37 +81,37 @@
           <div class="art" id="rArtist" dir="auto"></div>
           <div class="facts" id="rFacts"></div>
           <div class="fun hidden" id="rFun" dir="auto"></div>
-          <a id="rLink" href="#" target="_blank" rel="noopener">Open in Spotify ↗</a>
+          <a id="rLink" href="#" target="_blank" rel="noopener">פתח בספוטיפיי ↗</a>
         </div>
       </div>
     </div>
 
     <div class="bar" id="bar"></div>
     <div class="labels" id="labels"></div>
-    <div class="playwrap"><button class="play" id="playBtn" aria-label="Play">
+    <div class="playwrap"><button class="play" id="playBtn" aria-label="נגן">
       <svg viewBox="0 0 24 24" fill="currentColor" id="playIco"><path d="M7 4.5v15l13-7.5z"/></svg></button></div>
 
     <div id="inputArea">
       <div class="guess">
         <div class="sugg" id="sugg"></div>
-        <input id="inp" dir="auto" placeholder="Know it? Search for the song…" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="inp" dir="rtl" placeholder="יודעים? חפשו את השיר…" autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>
       <div class="lyrbox">
-        <input id="lyr" dir="auto" placeholder="Don't remember? Try using lyrics instead." autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
-        <button id="lyrBtn" aria-label="Guess this lyric line" disabled>🎤</button>
+        <input id="lyr" dir="rtl" placeholder="לא זוכרים? נסו עם מילים מהשיר" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <button id="lyrBtn" aria-label="נחשו לפי שורה מהשיר" disabled>🎤</button>
       </div>
       <div class="actions">
-        <button class="btn" id="skipBtn">Skip</button>
-        <button class="btn primary" id="submitBtn" disabled>Submit</button>
+        <button class="btn" id="skipBtn">דלג</button>
+        <button class="btn primary" id="submitBtn" disabled>שלח</button>
       </div>
     </div>
     <div class="hidden" id="doneArea">
       <div class="actions">
-        <button class="btn" id="shareBtn">Copy result</button>
-        <button class="btn primary" id="nextBtn">Next song</button>
+        <button class="btn" id="shareBtn">העתק תוצאה</button>
+        <button class="btn primary" id="nextBtn">שיר הבא</button>
       </div>
       <div id="dailyNext" class="hidden">
-        <p class="note" style="text-align:center;margin:8px 0 0">New daily song tomorrow · Next plays more popular hits</p>
+        <p class="note" style="text-align:center;margin:8px 0 0">שיר יומי חדש מחר · "שיר הבא" ממשיך עם עוד להיטים</p>
       </div>
     </div>
     <button class="ownbar" id="ownBar"></button>
@@ -109,49 +119,50 @@
 </div>
 
 <div class="modal hidden" id="statsModal"><div class="card">
-  <h2 id="statsTitle">Statistics</h2>
+  <h2 id="statsTitle">סטטיסטיקה</h2>
   <div class="stats" id="statsGrid"></div>
   <div class="dist" id="dist"></div>
-  <div class="actions"><button class="btn" id="closeStats">Close</button></div>
+  <div class="actions"><button class="btn" id="closeStats">סגור</button></div>
 </div></div>
 
 <div class="modal hidden" id="setModal"><div class="card">
-  <h2>Load my songs</h2>
-  <p class="note">Works with any Spotify account. Daily stays a popular hit for everyone; your songs play in Endless.</p>
+  <h2>טעינת השירים שלי</h2>
+  <p class="note">עובד עם כל חשבון ספוטיפיי. השיר היומי נשאר להיט — אותו שיר לכולם; השירים שלכם מתנגנים במצב אינסופי.</p>
   <div class="steps">
-    <a class="btn step" href="https://exportify.app" target="_blank" rel="noopener"><b>1</b><span>Open Exportify, log in with Spotify, tap <b>Export</b> on Liked Songs (or any playlist)</span></a>
-    <label class="btn primary step" id="srcCsv"><b>2</b><span>Pick the downloaded file</span>
+    <a class="btn step" href="https://exportify.app" target="_blank" rel="noopener"><b>1</b><span>פתחו את Exportify, התחברו עם ספוטיפיי ולחצו <b>Export</b> על Liked Songs (או על כל פלייליסט)</span></a>
+    <label class="btn primary step" id="srcCsv"><b>2</b><span>בחרו את הקובץ שירד</span>
       <input type="file" id="csvPick" accept=".csv,.zip,text/csv,application/zip" multiple hidden></label>
   </div>
   <p class="note" id="srcMsg"></p>
   <p class="note" id="srcNow"></p>
   <details class="more">
-    <summary>Other options</summary>
+    <summary>אפשרויות נוספות</summary>
     <div class="src">
-      <button id="srcPopular"><span class="ico">🔥</span><span>Popular hits<small>Well-known Hebrew &amp; English songs</small></span></button>
-      <button id="srcSpotify"><span class="ico">🟢</span><span>Log in with Spotify<small id="spNote"></small></span></button>
-      <label id="srcFile"><span class="ico">📦</span><span>Upload Spotify history<small>Full listening history zip from Spotify's privacy page</small></span>
+      <button id="srcPopular"><span class="ico">🔥</span><span>להיטים<small>שירים מוכרים בעברית ובאנגלית</small></span></button>
+      <button id="srcSpotify"><span class="ico">🟢</span><span>התחברות עם ספוטיפיי<small id="spNote"></small></span></button>
+      <label id="srcFile"><span class="ico">📦</span><span>העלאת היסטוריית האזנה<small>קובץ ההיסטוריה המלא מעמוד הפרטיות של ספוטיפיי</small></span>
         <input type="file" id="filePick" accept=".zip,.json,application/zip,application/json" multiple hidden></label>
     </div>
   </details>
   <div id="histFilters" class="hidden">
-    <h3>Which of your songs</h3>
-    <div class="field"><label>Played at least</label>
-      <select id="sMin"><option value="2">2 times</option><option value="3">3 times</option><option value="5">5 times</option><option value="10">10 times</option><option value="20">20 times</option></select></div>
-    <div class="field"><label>Not played in the last</label>
-      <select id="sOld"><option value="0">— any song (no age filter)</option><option value="90">3 months</option><option value="180">6 months</option><option value="365">1 year</option><option value="730">2 years</option><option value="1095">3 years</option><option value="1825">5 years</option></select></div>
+    <h3>אילו מהשירים שלך</h3>
+    <div class="field"><label>הושמע לפחות</label>
+      <select id="sMin"><option value="2">2 פעמים</option><option value="3">3 פעמים</option><option value="5">5 פעמים</option><option value="10">10 פעמים</option><option value="20">20 פעמים</option></select></div>
+    <div class="field"><label>לא הושמע ב־</label>
+      <select id="sOld"><option value="0">— כל שיר (בלי סינון)</option><option value="90">3 החודשים האחרונים</option><option value="180">חצי השנה האחרונה</option><option value="365">השנה האחרונה</option><option value="730">השנתיים האחרונות</option><option value="1095">3 השנים האחרונות</option><option value="1825">5 השנים האחרונות</option></select></div>
     <p class="note" id="sCount"></p>
   </div>
-  <div class="actions"><button class="btn" id="sSave">Close</button></div>
+  <div class="actions"><button class="btn" id="sSave">סגור</button></div>
 </div></div>
-<div class="modal hidden" id="langModal"><div class="card">
-  <h2>What do you want to guess?</h2>
-  <p class="note">You can switch anytime from the top of the screen.</p>
-  <div class="src" id="langPick">
-    <button data-pick="en"><span class="ico">🇺🇸</span><span>English songs</span></button>
-    <button data-pick="he"><span class="ico">🇮🇱</span><span dir="rtl">שירים בעברית<small>Hebrew songs</small></span></button>
-    <button data-pick="all"><span class="ico">🎶</span><span>Both</span></button>
-  </div>
+<div class="modal hidden" id="introModal"><div class="card intro">
+  <div class="introLogo">%%LOGO_INTRO%%<h2>חמשיר</h2></div>
+  <ul class="introList">
+    <li>🎧 שומעים חצי שנייה משיר ומנחשים מה זה.</li>
+    <li>⏭️ לא יודעים? מדלגים ושומעים עוד קצת.</li>
+    <li>🎤 אפשר לנחש לפי שם השיר או לפי שורה ממנו.</li>
+    <li>📅 שיר יומי חדש כל יום.</li>
+  </ul>
+  <button class="btn primary" id="introGo" style="width:100%">יאללה, לשחק!</button>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -164,7 +175,7 @@ const POPULAR = %%POPULAR%%;
 
 (() => {
 const STAGES = [0.5, 1, 3, 10];
-const STAGE_LABELS = ['0.5s', '1s', '3s', '10s'];
+const STAGE_LABELS = ['0.5 שנ׳', '1 שנ׳', '3 שנ׳', '10 שנ׳'];
 const MIN_MS = 30000;
 const DAY = 864e5;
 const REDIRECT = location.origin + location.pathname;
@@ -195,7 +206,7 @@ function dice(a, b) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const dayNum = iso => Math.floor(Date.parse(iso.slice(0, 10) + 'T00:00:00Z') / DAY);
-const fmtDay = n => new Date(n * DAY).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const fmtDay = n => new Date(n * DAY).toLocaleDateString('he-IL', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const catEntry = (t, a) => ({ t, a, k: songKey(t, a), n: norm(t + ' ' + a), nt: norm(t), he: HEB.test(t + a) });
 
 // ---------- library ----------
@@ -220,13 +231,13 @@ function useLibrary(lib, persist = true) {
   library = lib;
   if (persist) {
     if (lib.kind === 'popular') store.del('library');
-    else if (!store.set('library', lib)) toast('Too big to save — it will need re-loading next time');
+    else if (!store.set('library', lib)) toast('גדול מדי לשמירה — יהיה צריך לטעון שוב בפעם הבאה');
   }
   buildPool();
 }
-const srcName = () => library.kind === 'popular' ? 'Popular hits'
-  : library.kind === 'spotify' ? `Spotify${library.name ? ' · ' + library.name : ''}`
-  : library.kind === 'csv' ? 'Your playlists' : 'Your history';
+const srcName = () => library.kind === 'popular' ? 'להיטים'
+  : library.kind === 'spotify' ? `ספוטיפיי${library.name ? ' · ' + library.name : ''}`
+  : library.kind === 'csv' ? 'הפלייליסטים שלך' : 'ההיסטוריה שלך';
 
 // ---------- source: playlist CSVs (Exportify, TuneMyMusic, …) ----------
 function parseCSV(text) {
@@ -264,12 +275,12 @@ async function importCsv(files) {
   const agg = new Map(); let rows = 0;
   for (const f of files) {
     if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
-      if (!window.JSZip) throw new Error('Zip reader failed to load — check your connection, or pick the CSV files instead.');
+      if (!window.JSZip) throw new Error('לא הצלחנו לפתוח את קובץ ה־zip — בדקו את החיבור, או בחרו את קבצי ה־CSV עצמם.');
       const zip = await JSZip.loadAsync(f);
       for (const e of Object.values(zip.files)) if (!e.dir && /\.csv$/i.test(e.name)) rows += csvTracks(await e.async('string'), agg);
     } else rows += csvTracks(await f.text(), agg);
   }
-  if (!agg.size) throw new Error("Couldn't find songs in that file — pick a playlist CSV (or zip) exported from exportify.app.");
+  if (!agg.size) throw new Error('לא מצאנו שירים בקובץ — בחרו קובץ CSV (או zip) שיוצא מ־exportify.app.');
   useLibrary({ kind: 'csv', imported: today(), tracks: [...agg.values()] });
   return agg.size;
 }
@@ -302,12 +313,12 @@ async function importFiles(files) {
   };
   for (const f of files) {
     if (/\.zip$/i.test(f.name) || f.type.includes('zip')) {
-      if (!window.JSZip) throw new Error('Zip reader failed to load — check your connection, or pick the JSON files instead.');
+      if (!window.JSZip) throw new Error('לא הצלחנו לפתוח את קובץ ה־zip — בדקו את החיבור, או בחרו את קבצי ה־JSON עצמם.');
       const zip = await JSZip.loadAsync(f);
       for (const e of Object.values(zip.files)) if (!e.dir && /\.json$/i.test(e.name)) handle(e.name, await e.async('string'));
     } else handle(f.name, await f.text());
   }
-  if (!jsonFiles) throw new Error('No Spotify streaming-history files found in that selection.');
+  if (!jsonFiles) throw new Error('לא נמצאו בקבצים האלה היסטוריית האזנה של ספוטיפיי.');
   useLibrary({ kind: 'history', imported: today(), tracks: [...agg.values()].filter(e => e[4] >= 1) });
   return streams;
 }
@@ -330,7 +341,7 @@ async function spotifyCallback(code) {
       client_id: SPOTIFY_CLIENT_ID, code_verifier: store.get('pkce', '') }) });
   const tok = await r.json().catch(() => ({}));
   store.del('pkce');
-  if (!tok.access_token) throw new Error(tok.error_description || 'Spotify login failed');
+  if (!tok.access_token) throw new Error(tok.error_description || 'ההתחברות לספוטיפיי נכשלה');
   const api = async path => {
     const res = await fetch(path.startsWith('http') ? path : 'https://api.spotify.com/v1/' + path,
       { headers: { Authorization: 'Bearer ' + tok.access_token } });
@@ -357,10 +368,10 @@ async function spotifyCallback(code) {
   } catch {}
   try { (await api('me/player/recently-played?limit=50')).items.forEach(i => add(i.track, 1)); } catch {}
   if (!agg.size) throw new Error(
-    lastStatus === 403 ? "Spotify blocked this account — the game's owner needs to add your Spotify email under User Management."
-    : lastStatus === 429 ? 'Spotify is rate-limiting right now — try again in a few minutes.'
-    : lastStatus ? `Spotify error ${lastStatus} — try again later.`
-    : "Spotify didn't return any songs for this account.");
+    lastStatus === 403 ? 'ספוטיפיי חסמו את החשבון — בעל המשחק צריך להוסיף את האימייל שלך ב־User Management.'
+    : lastStatus === 429 ? 'ספוטיפיי מגבילים בקשות כרגע — נסו שוב בעוד כמה דקות.'
+    : lastStatus ? `שגיאת ספוטיפיי ${lastStatus} — נסו שוב מאוחר יותר.`
+    : 'ספוטיפיי לא החזירו שירים לחשבון הזה.');
   // plays isn't known from the API; keep a 'score' only for ordering, hide it in the UI
   const tracks = [...agg.values()].map(e => (e[4] = null, e));
   useLibrary({ kind: 'spotify', name, imported: today(), tracks });
@@ -435,10 +446,10 @@ async function submitLyric() {
   stopAudio(); hideSugg(); $('lyrBtn').disabled = true;
   const lyr = await getLyrics(song);
   if (round.song !== song || round.done) return;
-  if (!lyr) { toast(lang === 'he' ? 'לא מצאנו מילים לשיר הזה — נסו לנחש את השם' : 'No lyrics found for this song — guess the title instead'); $('lyrBtn').disabled = !lyricReady(); return; }
+  if (!lyr) { toast('לא מצאנו מילים לשיר הזה — נסו לנחש את השם'); $('lyrBtn').disabled = !lyricReady(); return; }
   const right = (' ' + wordsOf(lyr).join(' ') + ' ').includes(' ' + wordsOf(typed).join(' ') + ' ');
   advance({ type: right ? 'right' : 'wrong', text: `🎤 “${typed}”` });
-  if (!right) toast(lang === 'he' ? 'זה לא בשיר' : 'Not in the lyrics');
+  if (!right) toast('זה לא בשיר');
   $('lyr').value = ''; $('lyrBtn').disabled = true; $('lyr').blur();
 }
 
@@ -483,7 +494,7 @@ async function play(seconds) {
     animate(me, () => c.currentTime - t0);
   } else {
     const el = getEl(song);
-    try { el.currentTime = 0; await el.play(); } catch { toast('Could not play this clip'); return; }
+    try { el.currentTime = 0; await el.play(); } catch { toast('לא הצלחנו לנגן את הקטע'); return; }
     const t0 = performance.now();
     const me = cur = { stop: () => { clearTimeout(tm); el.pause(); } };
     const tm = setTimeout(() => { if (cur === me) stopAudio(); }, seconds * 1000);
@@ -545,19 +556,19 @@ async function startRound(forceNew) {
   [...$('langs').children].forEach(b => b.classList.toggle('on', b.dataset.l === lang));
   $('inp').value = ''; selected = null; hideSugg(); $('submitBtn').disabled = true;
   $('lyr').value = ''; $('lyrBtn').disabled = true; setPlaceholders();
-  if (!active().songs.length) { round = null; showLoading('No songs match your settings — change them in ⚙︎'); return; }
+  if (!active().songs.length) { round = null; showLoading('אין שירים שמתאימים להגדרות — שנו אותן ב־⚙︎'); return; }
 
   const saved = store.get(saveKey(), null);
   let song = null, base = null;
   if (mode === 'daily' && saved && saved.date === today()) { song = active().songs.find(s => s.id === saved.id); base = saved; }
   if (mode === 'endless' && saved && !saved.done && !forceNew) { song = pool().find(s => s.id === saved.id); base = saved; }
-  showLoading('Finding a song…');
+  showLoading('מחפש שיר…');
   try {
     if (song && !(await findPreview(song))) song = null;
     if (!song) { base = null; song = await firstPlayable(mode === 'daily' ? dailyOrder() : endlessOrder()); }
-  } catch { if (seq === roundSeq) showLoading("Can't reach iTunes for the clip — check your connection and tap a mode to retry."); return; }
+  } catch { if (seq === roundSeq) showLoading('אין חיבור לשירות הקטעים — בדקו את האינטרנט ולחצו על מצב כדי לנסות שוב.'); return; }
   if (seq !== roundSeq) return;
-  if (!song) { showLoading('No previews found for these songs — try another language or source.'); return; }
+  if (!song) { showLoading('לא נמצאו קטעים לשירים האלה — נסו שפה או מקור אחר.'); return; }
   if (mode === 'endless' && !base) store.set('recent', [...store.get('recent', []), song.id].slice(-800));
   round = base ? { ...base, song } : { date: today(), id: song.id, stage: 0, guesses: [], done: false, won: false, song };
   save(); getBuffer(song); getLyrics(song); render();
@@ -566,7 +577,7 @@ function showLoading(msg) {
   $('loading').textContent = msg; $('loading').classList.remove('hidden');
   $('rows').innerHTML = ''; ['inputArea', 'doneArea', 'revealBox'].forEach(id => $(id).classList.add('hidden'));
   $('playBtn').disabled = true;
-  $('subL').textContent = mode === 'daily' ? 'Daily · Popular hits' : `Endless · ${srcName()}`;
+  $('subL').textContent = mode === 'daily' ? 'יומי · להיטים' : `אינסופי · ${srcName()}`;
   updateOwnBar();
 }
 function save() { const { song, ...rest } = round; store.set(saveKey(), rest); }
@@ -594,12 +605,12 @@ function render() {
   $('rows').innerHTML = STAGES.map((_, i) => {
     const e = g[i];
     if (!e) return `<div class="row ${i === round.stage && !round.done ? 'cur' : ''}"><span class="t">${STAGE_LABELS[i]}</span></div>`;
-    const tag = e.type === 'skip' ? 'Skipped' : e.type === 'wrong' ? 'Wrong' : 'Correct';
+    const tag = e.type === 'skip' ? 'דילגת' : e.type === 'wrong' ? 'טעות' : 'נכון';
     return `<div class="row ${e.type}"><span class="tag">${tag}</span><span class="t" dir="auto">${e.text ? esc(e.text) : ''}</span></div>`;
   }).join('');
   refreshBar();
-  $('subL').textContent = mode === 'daily' ? `Daily · ${round.date}` : `Endless · ${srcName()}`;
-  $('skipBtn').textContent = round.stage < STAGES.length - 1 ? `Skip (+${+(STAGES[round.stage + 1] - STAGES[round.stage]).toFixed(1)}s)` : 'Reveal';
+  $('subL').textContent = mode === 'daily' ? `יומי · ${round.date.split('-').reverse().join('.')}` : `אינסופי · ${srcName()}`;
+  $('skipBtn').textContent = round.stage < STAGES.length - 1 ? `דלג (+${+(STAGES[round.stage + 1] - STAGES[round.stage]).toFixed(1)} שנ׳)` : 'חשוף';
   $('inputArea').classList.toggle('hidden', round.done);
   $('doneArea').classList.toggle('hidden', !round.done);
   $('revealBox').classList.toggle('hidden', !round.done);
@@ -607,14 +618,14 @@ function render() {
   updateOwnBar();
   if (round.done) {
     const s = round.song;
-    $('rVerdict').textContent = round.won ? `Got it in ${STAGE_LABELS[g.length - 1]}` : 'Not this time';
+    $('rVerdict').textContent = round.won ? `ניחשת ב־${STAGE_LABELS[g.length - 1]}` : 'לא הפעם';
     $('rVerdict').style.color = round.won ? 'var(--ok)' : 'var(--bad)';
     $('rTitle').textContent = s.title;
     $('rArtist').textContent = s.artist + (s.album ? ' · ' + s.album : '');
     const facts = [];
-    if (s.year) facts.push(`Released ${s.year}`);
-    if (s.plays) facts.push(`You played it ${s.plays}×`);
-    if (s.last) facts.push(`last ${fmtDay(s.last)}`);
+    if (s.year) facts.push(`יצא ב־${s.year}`);
+    if (s.plays) facts.push(`השמעת אותו ${s.plays} פעמים`);
+    if (s.last) facts.push(`לאחרונה ב־${fmtDay(s.last)}`);
     $('rFacts').textContent = facts.join(' · ');
     $('rLink').href = s.tid ? `https://open.spotify.com/track/${s.tid}` : 'https://open.spotify.com/search/' + encodeURIComponent(s.artist + ' ' + clean(s.title));
     showFun(s, round.won);
@@ -702,7 +713,7 @@ function showSugg() {
   const box = $('sugg'), typed = $('inp').value.trim();
   box.innerHTML = results.length
     ? results.map((c, i) => `<div dir="auto" data-i="${i}" class="${i === hi ? 'hi' : ''}"><b>${esc(c.t)}</b><small>${esc(c.a)}</small></div>`).join('')
-    : `<div style="color:var(--dim);cursor:default">${lang === 'he' ? 'מחפש…' : 'Searching…'}</div>`;
+    : '<div style="color:var(--dim);cursor:default">מחפש…</div>';
   box.classList.toggle('show', !!typed);
 }
 function hideSugg() { $('sugg').classList.remove('show'); hi = -1; }
@@ -742,7 +753,7 @@ function submit() {
   stopAudio();
   const right = isRight(selected, round.song);
   advance({ type: right ? 'right' : 'wrong', text: `${selected.t} — ${selected.a}` });
-  if (!right) toast('Nope');
+  if (!right) toast('לא נכון');
   $('inp').value = ''; selected = null; $('submitBtn').disabled = true; $('inp').blur();
 }
 
@@ -754,9 +765,8 @@ $('lyr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDe
 $('lyrBtn').onclick = submitLyric;
 function setPlaceholders() {
   const he = lang === 'he';
-  $('inp').placeholder = he ? 'יודעים? חפשו את השיר…' : 'Know it? Search for the song…';
-  $('lyr').placeholder = he ? 'לא זוכרים? נסו עם מילים מהשיר' : "Don't remember? Try using lyrics instead.";
-  $('inp').dir = $('lyr').dir = he ? 'rtl' : 'auto';
+  $('inp').placeholder = 'יודעים? חפשו את השיר…';
+  $('lyr').placeholder = 'לא זוכרים? נסו עם מילים מהשיר';
 }
 $('skipBtn').onclick = () => { if (!round || round.done) return; stopAudio(); advance({ type: 'skip' }); };
 $('playBtn').onclick = () => round && play(round.done ? 10 : STAGES[round.stage]);
@@ -765,8 +775,8 @@ $('nextBtn').onclick = () => { if (mode === 'daily') { useLibrary(popularLibrary
 // bottom bar: always offers your own Spotify songs (or a way back to popular hits)
 function updateOwnBar() {
   const own = library.kind !== 'popular';
-  $('ownBar').textContent = !own ? '🟢 Play songs from your Spotify playlists →'
-    : mode === 'daily' ? `🎧 Play ${srcName()} →` : '🔥 Back to popular hits';
+  $('ownBar').textContent = !own ? '🟢 שחקו עם השירים שלכם מספוטיפיי ←'
+    : mode === 'daily' ? `🎧 שחקו עם ${srcName()} ←` : '🔥 חזרה ללהיטים';
 }
 $('ownBar').onclick = () => {
   if (library.kind === 'popular') { $('srcMsg').textContent = ''; refreshSetModal(); $('setModal').classList.remove('hidden'); }
@@ -778,7 +788,7 @@ $('mEndless').onclick = () => { mode = 'endless'; store.set('mode', mode); start
 $('langs').onclick = e => {
   const b = e.target.closest('[data-l]'); if (!b) return;
   lang = b.dataset.l; store.set('lang', lang);
-  if (lang !== 'all' && !active().songs.some(s => s.lang === lang)) toast('No songs in that language — showing all');
+  if (lang !== 'all' && !active().songs.some(s => s.lang === lang)) toast('אין שירים בשפה הזו — מציג הכל');
   startRound();
 };
 document.addEventListener('keydown', e => {
@@ -787,15 +797,15 @@ document.addEventListener('keydown', e => {
 });
 $('shareBtn').onclick = async () => {
   const cells = STAGES.map((_, i) => { const e = round.guesses[i]; return !e ? '⬜' : e.type === 'right' ? '🟩' : e.type === 'wrong' ? '🟥' : '⬛'; }).join('');
-  const txt = `Songdle${mode === 'daily' ? ' ' + round.date : ''}\n🔊${cells}\n${REDIRECT}`;
-  try { await navigator.clipboard.writeText(txt); toast('Copied'); } catch { toast(txt); }
+  const txt = `חמשיר${mode === 'daily' ? ' ' + round.date.split('-').reverse().join('.') : ''}\n🔊${cells}\n${REDIRECT}`;
+  try { await navigator.clipboard.writeText(txt); toast('הועתק'); } catch { toast(txt); }
 };
 
 // stats
 $('statsBtn').onclick = () => {
   const st = store.get('stats:' + mode, { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0] });
-  $('statsTitle').textContent = (mode === 'daily' ? 'Daily' : 'Endless') + ' stats';
-  $('statsGrid').innerHTML = [['Played', st.played], ['Win %', st.played ? Math.round(100 * st.won / st.played) : 0], ['Streak', st.streak], ['Best', st.best]]
+  $('statsTitle').textContent = 'סטטיסטיקה · ' + (mode === 'daily' ? 'יומי' : 'אינסופי');
+  $('statsGrid').innerHTML = [['משחקים', st.played], ['% הצלחה', st.played ? Math.round(100 * st.won / st.played) : 0], ['רצף', st.streak], ['שיא', st.best]]
     .map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
   const mx = Math.max(1, ...st.dist);
   $('dist').innerHTML = [...STAGE_LABELS, '✗'].map((l, i) =>
@@ -811,17 +821,17 @@ function refreshSetModal() {
   $('srcSpotify').classList.toggle('on', library.kind === 'spotify');
   $('srcFile').classList.toggle('on', library.kind === 'history');
   $('srcSpotify').disabled = !SPOTIFY_CLIENT_ID;
-  $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'Only accounts the owner added (Spotify limit)' : 'Not set up yet';
-  $('srcNow').textContent = library.kind === 'popular' ? '' : `Endless now plays: ${srcName()} · ${pools.user.songs.length.toLocaleString()} songs`;
+  $('spNote').textContent = SPOTIFY_CLIENT_ID ? 'רק חשבונות שבעל המשחק הוסיף (מגבלה של ספוטיפיי)' : 'עוד לא הוגדר';
+  $('srcNow').textContent = library.kind === 'popular' ? '' : `אינסופי מנגן עכשיו: ${srcName()} · ${pools.user.songs.length.toLocaleString()} שירים`;
   $('histFilters').classList.toggle('hidden', library.kind !== 'history');
   if (library.kind === 'history') {
     $('sMin').value = settings.min; $('sOld').value = settings.old;
-    $('sCount').textContent = `${countFor(+$('sMin').value, +$('sOld').value).toLocaleString()} songs match · ${library.tracks.length.toLocaleString()} in your history`;
+    $('sCount').textContent = `${countFor(+$('sMin').value, +$('sOld').value).toLocaleString()} שירים מתאימים · ${library.tracks.length.toLocaleString()} בהיסטוריה שלך`;
   }
 }
 $('setBtn').onclick = () => { $('srcMsg').textContent = ''; refreshSetModal(); $('setModal').classList.remove('hidden'); };
 $('sMin').onchange = $('sOld').onchange = () => {
-  $('sCount').textContent = `${countFor(+$('sMin').value, +$('sOld').value).toLocaleString()} songs match · ${library.tracks.length.toLocaleString()} in your history`;
+  $('sCount').textContent = `${countFor(+$('sMin').value, +$('sOld').value).toLocaleString()} שירים מתאימים · ${library.tracks.length.toLocaleString()} בהיסטוריה שלך`;
 };
 let srcChanged = false;
 $('srcPopular').onclick = () => { useLibrary(popularLibrary()); srcChanged = true; refreshSetModal(); };
@@ -839,10 +849,10 @@ $('sSave').onclick = () => {
 ['statsModal', 'setModal'].forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id) $(id).classList.add('hidden'); }));
 $('filePick').onchange = async e => {
   const files = [...e.target.files]; if (!files.length) return;
-  $('srcMsg').style.color = ''; $('srcMsg').textContent = 'Reading your history…';
+  $('srcMsg').style.color = ''; $('srcMsg').textContent = 'קורא את ההיסטוריה…';
   try {
     const n = await importFiles(files);
-    $('srcMsg').textContent = `Loaded ${n.toLocaleString()} streams.`; srcChanged = true;
+    $('srcMsg').textContent = `נטענו ${n.toLocaleString()} השמעות.`; srcChanged = true;
     refreshSetModal();
   } catch (err) { $('srcMsg').style.color = 'var(--bad)'; $('srcMsg').textContent = err.message; }
   e.target.value = '';
@@ -850,8 +860,8 @@ $('filePick').onchange = async e => {
 
 $('csvPick').onchange = async e => {
   const files = [...e.target.files]; if (!files.length) return;
-  $('srcMsg').style.color = ''; $('srcMsg').textContent = 'Reading your playlists…';
-  try { const n = await importCsv(files); toast(`Loaded ${n.toLocaleString()} songs`); srcChanged = true; $('sSave').click(); }
+  $('srcMsg').style.color = ''; $('srcMsg').textContent = 'קורא את הפלייליסטים…';
+  try { const n = await importCsv(files); toast(`נטענו ${n.toLocaleString()} שירים`); srcChanged = true; $('sSave').click(); }
   catch (err) { $('srcMsg').style.color = 'var(--bad)'; $('srcMsg').textContent = err.message; }
   e.target.value = '';
 };
@@ -863,7 +873,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 buildBar();
 // One-time reset when DATA_VERSION changes: clears game progress, stats and language choice;
 // keeps loaded Spotify songs and cached clip lookups.
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 if (store.get('ver', 1) !== DATA_VERSION) {
   try {
     Object.keys(localStorage).filter(k => k.startsWith('songdle:') &&
@@ -878,22 +888,16 @@ if (store.get('ver', 1) !== DATA_VERSION) {
   useLibrary(saved && saved.tracks && saved.tracks.length ? saved : popularLibrary(), false);
   if (qs.has('code') || qs.has('error')) {
     history.replaceState(null, '', REDIRECT);
-    if (qs.has('error')) toast('Spotify login cancelled');
+    if (qs.has('error')) toast('ההתחברות לספוטיפיי בוטלה');
     else {
-      showLoading('Loading your Spotify songs…');
-      try { const n = await spotifyCallback(qs.get('code')); toast(`Loaded ${n} songs from Spotify`); mode = 'endless'; store.set('mode', mode); }
+      showLoading('טוען את השירים שלך מספוטיפיי…');
+      try { const n = await spotifyCallback(qs.get('code')); toast(`נטענו ${n} שירים מספוטיפיי`); mode = 'endless'; store.set('mode', mode); }
       catch (err) { toast(err.message); }
     }
   }
-  if (store.get('lang', null) === null) {
-    $('langModal').classList.remove('hidden');
-    showLoading('');
-    $('langPick').onclick = e => {
-      const b = e.target.closest('[data-pick]'); if (!b) return;
-      lang = b.dataset.pick; store.set('lang', lang);
-      $('langModal').classList.add('hidden'); startRound();
-    };
-    return;
+  if (!store.get('seenIntro', false)) {
+    $('introModal').classList.remove('hidden');
+    $('introGo').onclick = () => { store.set('seenIntro', true); $('introModal').classList.add('hidden'); };
   }
   startRound();
 })();

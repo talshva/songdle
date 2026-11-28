@@ -1,17 +1,11 @@
-# Songdle
+# חמשיר (hotsong)
 
-Guess the song from 0.5s → 1s → 3s → 10s clips. Live at https://talshva.github.io/songdle/
+מנחשים שירים מקטעים של 0.5 → 1 → 3 → 10 שניות. Guess the song from tiny clips.
 
-**Song sources** (⚙︎):
-- **Popular hits** (default) — built-in Hebrew + English hits, no login. Everyone gets the same daily song.
-- **Log in with Spotify** — your top, saved and recent tracks. Spotify Development Mode allows only 5 users, added by email in the Spotify dashboard.
-- **Upload Spotify history** — your Extended streaming history zip; filter by play count and how long since you last played it. Read in the browser only.
-
-Clips: iTunes Search API 30s previews (looked up one song at a time). Autocomplete: your songs + live iTunes search.
-Lyric guesses (4+ words, exact line) are checked against LRCLIB (lrclib.net); lyrics are never shown.
+- **Daily** — one popular hit a day, same for everyone. **Endless** — keep going.
+- Songs: built-in Hebrew + English hits (default, mixed), or load your own via Exportify CSV, Spotify login (owner-approved accounts only), or a Spotify history zip.
+- Guess by title or by an exact lyric line (4+ words, checked via LRCLIB; lyrics are never shown).
+- Clips: iTunes Search API previews. Blurbs after a correct guess: `src/facts.py`, Wikipedia fallback.
 
 ## Editing
-Edit `src/` then run `python3 src/build.py [SPOTIFY_CLIENT_ID]` to regenerate `index.html`.
-- `src/popular.py` — the popular song list
-- `src/template.html` — page + game code
-- `src/style.css` — styles
+Edit `src/` and run `python3 src/build.py [SPOTIFY_CLIENT_ID]` to regenerate `index.html`.
